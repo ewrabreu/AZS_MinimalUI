@@ -821,7 +821,7 @@ EnsureEditorBuilt = function()
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.Nameplates, true)
 		AddDBChoice(P, 0, -58, 498, "Minimal Bar Size",
 			{ { label = "Compact", value = 1 }, { label = "Medium", value = 2 }, { label = "Wide", value = 3 } }, "plates", "sizeMode", 2, UpdatePlates)
-		AddDBToggle(P, 0, -96, 498, "Rarity Colors (|cff3b9effElite|r · |cffb866ffGuardian|r · |cffff8c1aBoss|r)", "plates", "colorRarityNames", false, UpdatePlates)
+		AddDBToggle(P, 0, -96, 498, "Category Colors (|cffe6242eNormal|r · |cffad42faElite|r · |cffff801aLair|r · |cffffd166Objective|r)", "plates", "colorRarityNames", false, UpdatePlates)
 		AddDBToggle(P, 0, -132, 498, "Show Name on Normal Monsters", "plates", "showNormalNames", false, UpdatePlates)
 		AddSectionLabel(P, 2, -176, "Damage Numbers (Side Feed vs Floating)")
 		AddModuleModeCard(P, 0, -194, 498, NS.MODULE_BY_KEY.DamageFeed, true)

@@ -102,6 +102,9 @@ end
 local applyingOurSuppress, azsHudHookInstalled = false, false
 local function ShouldKeepAZSPart(part, modKey)
 	if not NS.DB then return false end
+	if part == "clock" then
+		return WantsModOriginal("TopBar") or WantsModOriginal("RunObjectives")
+	end
 	if part == "loot" and NS.DB.loot and NS.DB.loot.keepNativeLoot then return true end
 	return NS.GetModuleMode(modKey) == "original"
 end
@@ -478,6 +481,125 @@ function NS.ApplyNameplateCVar()
 	end
 end
 
+local nativeGuardsInstalled, applyingNativeAlpha = false, false
+
+local function InstallNativeGuards()
+	if nativeGuardsInstalled then return end
+	local hudFrame = _G.AZSHudFrame
+	if hudFrame and not hudFrame._azsMinUIGuarded then
+		hudFrame._azsMinUIGuarded = true
+		hooksecurefunc(hudFrame, "SetAlpha", function(self, a)
+			if applyingNativeAlpha or not NS.DB then return end
+			if not WantsModOriginal("TopBar") and (a or 0) > 0 then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+	end
+	local spellBar = _G.AZSSpellBar
+	if spellBar and not spellBar._azsMinUIGuarded then
+		spellBar._azsMinUIGuarded = true
+		spellBar:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("PlayerHUD") then pcall(self.Hide, self) end
+		end)
+		hooksecurefunc(spellBar, "SetAlpha", function(self, a)
+			if applyingNativeAlpha or not NS.DB then return end
+			if not WantsModOriginal("PlayerHUD") and (a or 0) > 0 then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+	end
+	local tracker = _G.AZSTrackerFrame
+	if tracker and not tracker._azsMinUIGuarded then
+		tracker._azsMinUIGuarded = true
+		tracker:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("RunObjectives") then pcall(self.Hide, self) end
+		end)
+	end
+	local runStats = _G.AZSRunStatsFrame
+	if runStats and not runStats._azsMinUIGuarded then
+		runStats._azsMinUIGuarded = true
+		runStats:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("StatsPanel") then pcall(self.Hide, self) end
+		end)
+	end
+	local meterFrame = _G.AZSMeterFrame
+	if meterFrame and not meterFrame._azsMinUIGuarded then
+		meterFrame._azsMinUIGuarded = true
+		meterFrame:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("MeterPanel") then pcall(self.Hide, self) end
+		end)
+	end
+	local rwFrame = _G.RaidWarningFrame
+	if rwFrame and not rwFrame._azsMinUIGuarded then
+		rwFrame._azsMinUIGuarded = true
+		hooksecurefunc(rwFrame, "SetAlpha", function(self, a)
+			if applyingNativeAlpha or not NS.DB then return end
+			if not WantsModOriginal("EventBanner") and (a or 0) > 0 then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+		rwFrame:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("EventBanner") then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+	end
+	if hudFrame and spellBar and tracker and runStats and meterFrame and rwFrame then
+		nativeGuardsInstalled = true
+	end
+end
+
+local function EnforceNativeFrameState()
+	InstallNativeGuards()
+	local wantHud     = WantsModOriginal("TopBar")
+	local wantBuild   = WantsModOriginal("PlayerHUD")
+	local wantTracker = WantsModOriginal("RunObjectives")
+	local wantStats   = WantsModOriginal("StatsPanel")
+	local wantMeter   = WantsModOriginal("MeterPanel")
+	local wantBanner  = WantsModOriginal("EventBanner")
+	local wantMapInfo = wantHud or WantsModOriginal("Minimap")
+	if type(_G.AZS_SetSetting) == "function" and type(_G.AZS_Setting) == "function" then
+		if wantHud     and not _G.AZS_Setting("hud")      then pcall(_G.AZS_SetSetting, "hud", true) end
+		if wantBuild   and not _G.AZS_Setting("spellbar") then pcall(_G.AZS_SetSetting, "spellbar", true) end
+		if wantTracker and not _G.AZS_Setting("tracker")  then pcall(_G.AZS_SetSetting, "tracker", true) end
+		if wantStats   and not _G.AZS_Setting("runstats") then pcall(_G.AZS_SetSetting, "runstats", true) end
+	end
+	applyingNativeAlpha = true
+	local hudFrame = _G.AZSHudFrame
+	if hudFrame and hudFrame.SetAlpha then pcall(hudFrame.SetAlpha, hudFrame, wantHud and 1 or 0) end
+	local mapInfo = _G.AZSMapInfo
+	if mapInfo and mapInfo.SetAlpha then pcall(mapInfo.SetAlpha, mapInfo, wantMapInfo and 1 or 0) end
+	local rwFrame = _G.RaidWarningFrame
+	if rwFrame and rwFrame.SetAlpha then
+		pcall(rwFrame.SetAlpha, rwFrame, wantBanner and 1 or 0)
+		if not wantBanner and type(_G.RaidNotice_Clear) == "function" then pcall(_G.RaidNotice_Clear, rwFrame) end
+	end
+	local spellBar = _G.AZSSpellBar
+	if spellBar then
+		if spellBar.SetAlpha then pcall(spellBar.SetAlpha, spellBar, wantBuild and 1 or 0) end
+		if not wantBuild and spellBar.Hide then pcall(spellBar.Hide, spellBar) end
+	end
+	local gearRow = _G.AZSGearRow
+	if gearRow and not wantBuild and gearRow.Hide then pcall(gearRow.Hide, gearRow) end
+	local tracker = _G.AZSTrackerFrame
+	if tracker and not wantTracker and tracker.Hide then pcall(tracker.Hide, tracker) end
+	if wantTracker and type(_G.AZS_ApplyTrackerSettings) == "function" then pcall(_G.AZS_ApplyTrackerSettings) end
+	local runStats = _G.AZSRunStatsFrame
+	if runStats and not wantStats and runStats.Hide then pcall(runStats.Hide, runStats) end
+	if wantStats and type(_G.AZS_ApplyRunStatsSettings) == "function" then pcall(_G.AZS_ApplyRunStatsSettings) end
+	local meterFrame = _G.AZSMeterFrame
+	if meterFrame and not wantMeter and meterFrame.Hide then pcall(meterFrame.Hide, meterFrame) end
+	applyingNativeAlpha = false
+end
+
 function NS.SuppressNativeAndBlizzardUI()
 	NS.EnsureAZSConflictBridge()
 	applyingOurSuppress = true
@@ -501,14 +623,7 @@ function NS.SuppressNativeAndBlizzardUI()
 		end
 	end
 	applyingOurSuppress = false
-	local hudFrame = _G.AZSHudFrame
-	if hudFrame and hudFrame.SetAlpha then
-		pcall(hudFrame.SetAlpha, hudFrame, WantsModOriginal("TopBar") and 1 or 0)
-	end
-	local mapInfo = _G.AZSMapInfo
-	if mapInfo and mapInfo.SetAlpha then
-		pcall(mapInfo.SetAlpha, mapInfo, (WantsModOriginal("TopBar") or WantsModOriginal("Minimap")) and 1 or 0)
-	end
+	EnforceNativeFrameState()
 	NS.ScanAndSuppressAZSUIFrames(true)
 	if type(_G.SetCVar) == "function" then
 		local dmgOrig = (NS.GetModuleMode("DamageFeed") == "original") and "1" or "0"

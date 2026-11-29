@@ -45,7 +45,9 @@ local function TriggerBanner(msg)
 	local kind = match(msg, ";kind=([^;]*)") or (find(msg, ";kind=boss;", 1, true) and "boss" or "info")
 	local name = match(msg, ";name=([^;]*)")
 	if kind == "boss" and (not NS.DB or not NS.DB.banner or NS.DB.banner.playHorn ~= false) then
-		if type(_G.AZS_BossHorn) == "function" then pcall(_G.AZS_BossHorn, name) end
+		if not (_G.AZS_IsHudShown and _G.AZS_IsHudShown("banners")) and type(_G.AZS_BossHorn) == "function" then
+			pcall(_G.AZS_BossHorn, name)
+		end
 	end
 	if text and text ~= "" then
 		activeText, activeKind, shownAt = text, kind, GetTime()

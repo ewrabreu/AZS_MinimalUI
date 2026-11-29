@@ -83,6 +83,7 @@ local function ParseDurationFromText(txt)
 		or match(low, "(%d+%.?%d*)%s*s%a*%s+immun")
 		or match(low, "(%d+%.?%d*)%s*s%a*%s+invinc")
 		or match(low, "(%d+%.?%d*)%s*s%a*%s+invuln")
+		or match(low, "(%d+%.?%d*)%s*s%a*%s+untouchable")
 		or match(low, "por%s+(%d+%.?%d*)%s*seg")
 		or match(low, "por%s+(%d+%.?%d*)%s*s%A")
 		or match(low, "por%s+(%d+%.?%d*)%s*s$")
@@ -312,6 +313,7 @@ local function TrackUnitAura(guid, unitName, spellId, spellName, now, isApply)
 			if guid == pGuid or unitName == UnitName("player") then
 				ObservedBuffSpellIds[spellId] = true
 				CastTimesByKey[lowName] = now
+				FirstSeenPlayerBuff[lowName] = now
 			end
 		end
 	else
@@ -327,6 +329,7 @@ EventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 EventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 
 local lastAbilityReqAt = 0
+local lastAzsBuffsUpdated, azsBuffsClockAt = nil, 0
 function Tracker.MaybeRequestAbilities(now, inHub)
 	if inHub then return end
 	local ab = _G.AZS_ABILITIES
@@ -358,18 +361,38 @@ EventFrame:SetScript("OnEvent", function(_, event, _, subEvent, srcGUID, srcName
 		Wipe(ActiveAurasByGuid); Wipe(ActiveAurasByName); Wipe(FirstSeenPlayerBuff)
 		Wipe(CastTimesByKey); Wipe(SpellCastTrack); Wipe(ScannedTipIds); Wipe(ScannedTipNames)
 		lastAbilityReqAt = 0
+		lastAzsBuffsUpdated, azsBuffsClockAt = nil, 0
 	end
 end)
 
 local lastSyncTick = -1
 local AzsBuffRemById, AzsBuffRemByLowerName, AzsBuffRemByIcon, AzsBuffRemByKey = {}, {}, {}, {}
 local SpellActById, SpellActByLowerName, SpellActByIcon = {}, {}, {}
-local TimerByLowerName, TimerByIcon, TimerPool = {}, {}, {}
+local SpellKeyById, SpellTipById = {}, {}
+local TimerByLowerName, TimerByIcon, TimerByKind, TimerList, TimerPool = {}, {}, {}, {}, {}
+
+local function GetBuffClock(ctx)
+	if ctx and not ctx.inHub and ctx.run and ctx.run.ph and ctx.runClock then
+		return ctx.runClock
+	end
+	return (ctx and ctx.now) or GetTime()
+end
 
 local function NormalizeServerLeft(rawLeft)
 	local v = tonumber(rawLeft) or 0
 	if v > 36000 then v = v / 1000 end
 	return v
+end
+
+local function GetAzsBuffsElapsed(ctx)
+	local clockNow = GetBuffClock(ctx)
+	local rawUpd = tonumber(_G.AZS_BUFFS_UPDATED)
+	if rawUpd and rawUpd ~= lastAzsBuffsUpdated then
+		lastAzsBuffsUpdated = rawUpd
+		azsBuffsClockAt = clockNow
+	end
+	if not lastAzsBuffsUpdated then return 0 end
+	return max(0, clockNow - azsBuffsClockAt)
 end
 
 local function IndexBuffNamesAndIcon(sid, key, left, idMap, nameMap, iconMap, keyMap)
@@ -395,13 +418,13 @@ function Tracker.SyncTick(ctx)
 	lastSyncTick = ctx.tickId
 	EnsureGenIndex()
 	local now, runClock = ctx.now, ctx.runClock or 0
+	local clockNow = GetBuffClock(ctx)
 	Tracker.MaybeRequestAbilities(now, ctx.inHub)
 
 	Wipe(AzsBuffRemById); Wipe(AzsBuffRemByLowerName); Wipe(AzsBuffRemByIcon); Wipe(AzsBuffRemByKey)
 	local abuffs = _G.AZS_BUFFS
 	if type(abuffs) == "table" and #abuffs > 0 then
-		local updatedAt = tonumber(_G.AZS_BUFFS_UPDATED) or now
-		local dt = max(0, now - updatedAt)
+		local dt = GetAzsBuffsElapsed(ctx)
 		for i = 1, #abuffs do
 			local b = abuffs[i]
 			local rawSpell = b and b.spell
@@ -420,36 +443,49 @@ function Tracker.SyncTick(ctx)
 		end
 	end
 
-	Wipe(TimerByLowerName); Wipe(TimerByIcon)
+	Wipe(TimerByLowerName); Wipe(TimerByIcon); Wipe(TimerByKind); Wipe(TimerList)
 	local timers = _G.AZS_TIMERS
 	if type(timers) == "table" then
+		local tIdx = 0
 		for i = 1, #timers do
 			local t = timers[i]
 			if t and t.name then
+				tIdx = tIdx + 1
 				local rem = max(0, (tonumber(t.ready) or 0) - runClock)
 				local dur = tonumber(t.wait) or 0
-				local rec = TimerPool[i]
-				if not rec then rec = {}; TimerPool[i] = rec end
-				rec.name, rec.icon, rec.kind, rec.rem, rec.dur, rec.ready = t.name, t.icon, t.kind, rem, dur, (rem <= 0.05)
-				TimerByLowerName[lower(t.name)] = rec
+				local rec = TimerPool[tIdx]
+				if not rec then rec = {}; TimerPool[tIdx] = rec end
+				local lowName = lower(t.name)
+				local lowKind = type(t.kind) == "string" and lower(t.kind) or ""
+				rec.name, rec.lowName, rec.icon, rec.kind, rec.lowKind, rec.rem, rec.dur, rec.ready =
+					t.name, lowName, t.icon, t.kind, lowKind, rem, dur, (rem <= 0.05)
+				TimerList[tIdx] = rec
+				TimerByLowerName[lowName] = rec
 				local ic = IconBase(t.icon)
 				if ic then TimerByIcon[ic] = rec end
+				if lowKind ~= "" and not TimerByKind[lowKind] then TimerByKind[lowKind] = rec end
 			end
 		end
 	end
 
 	Wipe(SpellActById); Wipe(SpellActByLowerName); Wipe(SpellActByIcon)
+	Wipe(SpellKeyById); Wipe(SpellTipById)
 	local tips = _G.AZS_SPELLTIPS
 	local spells = _G.AZS_SPELLS
 	if type(spells) == "table" then
 		local spAt = tonumber(_G.AZS_SPELLS_AT) or now
-		local spDt = max(0, now - spAt)
+		local isPaused = ctx.run and (ctx.run.ph == "paused" or ctx.run.ph == "choosing")
+		local spDt = isPaused and 0 or max(0, now - spAt)
 		for i = 1, #spells do
 			local s = spells[i]
 			local sid = tonumber(s and s.spell) or 0
 			local skey = s and s.key
 			local genSp = skey and SpellGenByKey[skey]
 			local tip = (type(tips) == "table" and skey) and tips[skey] or nil
+			if sid > 0 then
+				if skey and skey ~= "" then SpellKeyById[sid] = skey end
+				if tip and tip ~= "" then SpellTipById[sid] = tip end
+			end
 			local wowName, _, wowIcon
 			if sid > 0 then wowName, _, wowIcon = GetSpellInfo(sid) end
 			local azsName = (sid > 0 and type(_G.AZS_SpellName) == "function") and _G.AZS_SpellName(sid) or nil
@@ -486,20 +522,31 @@ function Tracker.SyncTick(ctx)
 					if not tr then tr = { lastCd = remCd }; SpellCastTrack[trackKey] = tr end
 
 					if remCd > 0.5 and (tr.lastCd <= 0.5 or remCd > (tr.lastCd + 1.2)) then
-						local elapsed = (cdMax > remCd) and (cdMax - remCd) or 0
-						tr.castAt = now - elapsed
+						tr.castClock = clockNow
 					end
-					tr.lastCd, tr.cdMax, tr.sid, tr.name, tr.icon, tr.dur = remCd, cdMax, sid, dispName, dispIcon, knownDur or 0
+					tr.lastCd, tr.cdMax, tr.sid, tr.key, tr.name, tr.icon, tr.dur = remCd, cdMax, sid, skey, dispName, dispIcon, knownDur or 0
 					tr.tip = tip or ""
+
+					local liveRem = (sid > 0 and AzsBuffRemById[sid])
+						or (skey and AzsBuffRemByKey[lower(skey)])
+						or (dispName and AzsBuffRemByLowerName[lower(dispName)])
+						or (IconBase(dispIcon) and AzsBuffRemByIcon[IconBase(dispIcon)])
+						or 0
 					local actRem = 0
 					if knownDur and knownDur > 0 then
-						if tr.castAt then
-							actRem = max(0, (tr.castAt + knownDur) - now)
+						if tr.castClock then
+							actRem = max(0, (tr.castClock + knownDur) - clockNow)
 						elseif cdMax > knownDur and remCd > 0 then
 							local elapsed = cdMax - remCd
 							if elapsed >= 0 and elapsed < knownDur then
 								actRem = knownDur - elapsed
 							end
+						end
+					end
+					if liveRem > actRem then
+						actRem = liveRem
+						if knownDur and knownDur > 0 then
+							tr.castClock = clockNow - max(0, knownDur - liveRem)
 						end
 					end
 					tr.activeRem = actRem
@@ -774,25 +821,42 @@ local SHIELD_NOT_IMMUNITY = {
 	"fortifying brew", "icebound", "bell shield",
 }
 local IMMUNITY_NAME_PATTERNS = {
-	"divine shield", "divine_shield", "ice block", "ice_block",
-	"cloak of shadows", "cloak_of_shadows", "dispersion",
-	"divine intervention", "divine_intervention", "netherwalk",
-	"deterrence", "aspect of the turtle", "shadowmeld",
-	"will of the forsaken", "will_of_the_forsaken", "rocket jump",
-	"rocket_jump", "cheat death", "cheat_death", "celestial fortune",
+	"divine shield", "divine_shield", "escudo divino",
+	"ice block", "ice_block", "bloco de gelo",
+	"cloak of shadows", "cloak_of_shadows", "manto das sombras",
+	"dispersion", "dispersao", "dispersão",
+	"divine intervention", "divine_intervention", "netherwalk", "nether walk",
+	"deterrence", "coibicao", "coibição", "aspect of the turtle",
+	"shadowmeld", "fusao sombria", "fusão sombria",
+	"will of the forsaken", "will_of_the_forsaken", "vontade dos renegados",
+	"rocket jump", "rocket_jump", "salto com foguete",
+	"cheat death", "cheat_death", "celestial fortune",
 	"bm_celestial_fortune", "last resort", "vg_last_resort",
-	"untouchable", "invulnerab", "invincib",
+	"captain of the cursed", "cursed captain", "black_conrad",
+	"untouchable", "intocavel", "intocável",
+	"invulnerab", "invincib", "imunidade",
 }
 local IMMUNITY_TIP_PATTERNS = {
 	"of immunity", "immune to all", "immune to damage",
 	"cannot take damage", "nothing can touch you", "untouchable",
-	"invulnerab", "invincib",
+	"invulnerab", "invincib", "imune a todo", "imune a dano",
+	"imunidade", "intocavel", "intocável",
+}
+local IMMUNITY_ICONS = {
+	spell_holy_divineintervention = true,
+	spell_frost_frost = true,
+	spell_shadow_nethercloak = true,
+	spell_shadow_dispersion = true,
+	ability_ambush = true,
+	inv_gizmo_rocketboot_01 = true,
+	ability_rogue_cheatdeath = true,
+	ability_demonhunter_netherwalk = true,
 }
 
 local function TextIsShieldNotImmunity(str)
 	if type(str) ~= "string" or str == "" then return false end
 	local low = lower(str)
-	if find(low, "divine shield", 1, true) or find(low, "divine_shield", 1, true) then return false end
+	if find(low, "divine shield", 1, true) or find(low, "divine_shield", 1, true) or find(low, "escudo divino", 1, true) then return false end
 	for i = 1, #SHIELD_NOT_IMMUNITY do
 		if find(low, SHIELD_NOT_IMMUNITY[i], 1, true) then return true end
 	end
@@ -811,6 +875,18 @@ local function TextIsImmunity(str, isTip)
 	return false
 end
 
+local function IsEntryImmunity(name, key, icon, tip)
+	if TextIsShieldNotImmunity(name) or TextIsShieldNotImmunity(key) then return false end
+	if TextIsImmunity(name, false) or TextIsImmunity(key, false) then return true end
+	local ic = IconBase(icon)
+	if ic and IMMUNITY_ICONS[ic] then return true end
+	if TextIsImmunity(tip, true) then return true end
+	return false
+end
+Tracker.IsEntryImmunity = IsEntryImmunity
+
+local GetGearBuffAndCooldown
+
 function Tracker.GetPlayerImmunityRemaining(ctx)
 	Tracker.SyncTick(ctx)
 	local now, runClock = ctx.now, ctx.runClock or 0
@@ -820,7 +896,9 @@ function Tracker.GetPlayerImmunityRemaining(ctx)
 		local bName, _, icon, _, _, duration, expTime, _, _, _, spellId = UnitBuff("player", i)
 		if not bName then break end
 		local sid = tonumber(spellId) or 0
-		if TextIsImmunity(bName, false) then
+		local skey = sid > 0 and SpellKeyById[sid] or nil
+		local tip = sid > 0 and SpellTipById[sid] or nil
+		if IsEntryImmunity(bName, skey, icon, tip) then
 			isImm = true
 			local rem = Tracker.ResolveAuraRemaining("player", bName, sid, duration, expTime, now, icon, i)
 			if rem > bestRem then bestRem = rem end
@@ -831,8 +909,7 @@ function Tracker.GetPlayerImmunityRemaining(ctx)
 	if type(pbuffs) == "table" then
 		for i = 1, #pbuffs do
 			local pb = pbuffs[i]
-			if pb and not TextIsShieldNotImmunity(pb.name) and not TextIsShieldNotImmunity(pb.key)
-			and (TextIsImmunity(pb.name, false) or TextIsImmunity(pb.key, false)) then
+			if pb and IsEntryImmunity(pb.name, pb.key, pb.icon, nil) then
 				local rem = (tonumber(pb.ends) or 0) - runClock
 				if rem > 0 or (tonumber(pb.duration) or 0) <= 0 then
 					isImm = true
@@ -844,16 +921,20 @@ function Tracker.GetPlayerImmunityRemaining(ctx)
 
 	local abuffs = _G.AZS_BUFFS
 	if type(abuffs) == "table" and #abuffs > 0 then
-		local dt = max(0, now - (tonumber(_G.AZS_BUFFS_UPDATED) or now))
+		local dt = GetAzsBuffsElapsed(ctx)
 		for i = 1, #abuffs do
 			local b = abuffs[i]
 			local rawSpell = b and b.spell
 			local sid = tonumber(rawSpell) or 0
+			local skey = (sid == 0 and type(rawSpell) == "string" and rawSpell ~= "") and rawSpell or (sid > 0 and SpellKeyById[sid]) or nil
 			local rem = NormalizeServerLeft(b and b.left) - dt
 			if rem > 0 then
+				local genSp = skey and SpellGenByKey[skey]
 				local sname = (sid > 0 and ((type(_G.AZS_SpellName) == "function" and _G.AZS_SpellName(sid)) or GetSpellInfo(sid)))
-					or (type(rawSpell) == "string" and rawSpell) or nil
-				if TextIsImmunity(sname, false) then
+					or (genSp and genSp.name) or skey or nil
+				local icon = (sid > 0 and GetSpellIcon(sid)) or (genSp and genSp.icon) or nil
+				local tip = (sid > 0 and SpellTipById[sid]) or (skey and type(_G.AZS_SPELLTIPS) == "table" and _G.AZS_SPELLTIPS[skey]) or nil
+				if IsEntryImmunity(sname, skey, icon, tip) then
 					isImm = true
 					if rem > bestRem then bestRem = rem end
 				end
@@ -863,10 +944,23 @@ function Tracker.GetPlayerImmunityRemaining(ctx)
 
 	for _, tr in pairs(SpellCastTrack) do
 		if tr.activeRem and tr.activeRem > 0 then
-			if not TextIsShieldNotImmunity(tr.name) and not TextIsShieldNotImmunity(tr.key)
-			and (TextIsImmunity(tr.name, false) or TextIsImmunity(tr.key, false) or TextIsImmunity(tr.tip, true)) then
+			if IsEntryImmunity(tr.name, tr.key, tr.icon, tr.tip) then
 				isImm = true
 				if tr.activeRem > bestRem then bestRem = tr.activeRem end
+			end
+		end
+	end
+
+	local gear = _G.AZS_GEAR
+	if type(gear) == "table" then
+		for i = 1, #gear do
+			local g = gear[i]
+			if g then
+				local bRem, _, _, _, gImm = GetGearBuffAndCooldown(ctx, g)
+				if gImm and bRem > 0.05 then
+					isImm = true
+					if bRem > bestRem then bestRem = bRem end
+				end
 			end
 		end
 	end
@@ -874,14 +968,152 @@ function Tracker.GetPlayerImmunityRemaining(ctx)
 	return isImm, bestRem
 end
 
-local function GetTimerFor(name, icon)
-	local low = type(name) == "string" and lower(name) or nil
+local ActiveFeedPool = {}
+function Tracker.GetActiveTrackedBuffs(ctx, out)
+	Tracker.SyncTick(ctx)
+	Wipe(out)
+	local n, now = 0, ctx.now
+	local abuffs = _G.AZS_BUFFS
+	if type(abuffs) == "table" and #abuffs > 0 then
+		local dt = GetAzsBuffsElapsed(ctx)
+		for i = 1, #abuffs do
+			local b = abuffs[i]
+			local rawSpell = b and b.spell
+			local sid = tonumber(rawSpell) or 0
+			local skey = (sid == 0 and type(rawSpell) == "string" and rawSpell ~= "") and rawSpell or (sid > 0 and SpellKeyById[sid]) or nil
+			local rem = NormalizeServerLeft(b and b.left) - dt
+			if (sid > 0 or skey) and rem > 0 then
+				local genSp = skey and SpellGenByKey[skey]
+				local sname = (sid > 0 and ((type(_G.AZS_SpellName) == "function" and _G.AZS_SpellName(sid)) or GetSpellInfo(sid)))
+					or (genSp and genSp.name) or skey or ("Buff #" .. sid)
+				local icon = (sid > 0 and GetSpellIcon(sid)) or (genSp and ResolveIcon(genSp.icon)) or NS.QUESTION_ICON
+				local tip = (sid > 0 and SpellTipById[sid]) or (skey and type(_G.AZS_SPELLTIPS) == "table" and _G.AZS_SPELLTIPS[skey]) or ""
+				n = n + 1
+				local e = ActiveFeedPool[n]
+				if not e then e = {}; ActiveFeedPool[n] = e end
+				e.name, e.key, e.icon, e.rem, e.stacks, e.tip = sname, skey, icon, rem, tonumber(b.stacks) or 1, tip
+				e.isImmune = IsEntryImmunity(sname, skey, icon, tip)
+				out[n] = e
+			end
+		end
+	end
+	for _, tr in pairs(SpellCastTrack) do
+		if tr.activeRem and tr.activeRem > 0 and tr.name then
+			n = n + 1
+			local e = ActiveFeedPool[n]
+			if not e then e = {}; ActiveFeedPool[n] = e end
+			e.name, e.key, e.icon, e.rem, e.stacks, e.tip = tr.name, tr.key, tr.icon or NS.QUESTION_ICON, tr.activeRem, 1, tr.tip or ""
+			e.isImmune = IsEntryImmunity(tr.name, tr.key, tr.icon, tr.tip)
+			out[n] = e
+		end
+	end
+	local gear = _G.AZS_GEAR
+	if type(gear) == "table" then
+		for i = 1, #gear do
+			local g = gear[i]
+			if g then
+				local bRem, _, _, _, gImm = GetGearBuffAndCooldown(ctx, g)
+				if bRem > 0.05 then
+					n = n + 1
+					local e = ActiveFeedPool[n]
+					if not e then e = {}; ActiveFeedPool[n] = e end
+					e.name, e.key, e.icon, e.rem, e.stacks, e.tip =
+						g.name or g.bonus or Tracker.GetSlotLabel(g.slot), g.bonus, ResolveIcon(g.icon), bRem, 1, g.text or ""
+					e.isImmune = gImm
+					out[n] = e
+				end
+			end
+		end
+	end
+	return n
+end
+
+local function GetTimerFor(name, icon, bonusKey, slotKind)
+	local low = type(name) == "string" and name ~= "" and lower(name) or nil
 	if low and TimerByLowerName[low] then return TimerByLowerName[low] end
-	local lowIc = type(icon) == "string" and lower(gsub(icon, "^Interface\\Icons\\", "")) or nil
+	local lowKey = type(bonusKey) == "string" and bonusKey ~= "" and lower(bonusKey) or nil
+	if lowKey and TimerByLowerName[lowKey] then return TimerByLowerName[lowKey] end
+	local lowIc = IconBase(icon)
 	if lowIc and TimerByIcon[lowIc] then return TimerByIcon[lowIc] end
+	if low then
+		for i = 1, #TimerList do
+			local rec = TimerList[i]
+			if rec and rec.lowName and rec.lowName ~= "" then
+				if find(low, rec.lowName, 1, true) or find(rec.lowName, low, 1, true) then
+					return rec
+				end
+			end
+		end
+	end
+	if slotKind == "amulet" and TimerByKind.amulet then
+		return TimerByKind.amulet
+	end
 	return nil
 end
 Tracker.GetTimerFor = GetTimerFor
+
+GetGearBuffAndCooldown = function(ctx, g)
+	if not g then return 0, 0, 0, 0, false end
+	Tracker.SyncTick(ctx)
+	local now, runClock = ctx.now, ctx.runClock or 0
+	local gName = g.name or g.bonus or ""
+	local lowName = gName ~= "" and lower(gName) or nil
+	local lowBonus = (type(g.bonus) == "string" and g.bonus ~= "") and lower(g.bonus) or nil
+	local lowIc = IconBase(g.icon)
+
+	local tInfo = GetTimerFor(gName, g.icon, g.bonus, g.slot)
+	local cdRem = (tInfo and not tInfo.ready and tInfo.rem and tInfo.rem > 0.05) and tInfo.rem or 0
+	local cdDur = (tInfo and tInfo.dur and tInfo.dur > 0) and tInfo.dur or ParseCooldownFromText(g.text) or 0
+	local buffDur = ParseDurationFromText(g.text) or 0
+	local buffRem = 0
+
+	if cdRem > 0.05 and cdDur > 0 and buffDur > 0 then
+		local elapsed = cdDur - cdRem
+		if elapsed >= 0 and elapsed < buffDur then
+			buffRem = buffDur - elapsed
+		end
+	end
+
+	local pbuffs = _G.AZS_PLAYER_BUFFS
+	if type(pbuffs) == "table" then
+		for i = 1, #pbuffs do
+			local pb = pbuffs[i]
+			if pb then
+				local pName = type(pb.name) == "string" and lower(pb.name) or nil
+				local pKey = type(pb.key) == "string" and lower(pb.key) or nil
+				local pIc = IconBase(pb.icon)
+				local matched = (lowIc and pIc and lowIc == pIc)
+					or (lowName and pName and (pName == lowName or find(lowName, pName, 1, true) or find(pName, lowName, 1, true)))
+					or (lowBonus and pKey and (pKey == lowBonus or find(pKey, lowBonus, 1, true)))
+				if matched then
+					local r = (tonumber(pb.ends) or 0) - runClock
+					if r > buffRem then buffRem = r end
+				end
+			end
+		end
+	end
+
+	local abRem = (lowName and AzsBuffRemByLowerName[lowName])
+		or (lowBonus and AzsBuffRemByKey[lowBonus])
+		or (lowIc and AzsBuffRemByIcon[lowIc])
+		or 0
+	if abRem > buffRem then buffRem = abRem end
+
+	for i = 1, 32 do
+		local bName, _, icon, _, _, duration, expTime, _, _, _, spellId = UnitBuff("player", i)
+		if not bName then break end
+		local bLow = lower(bName)
+		local bIc = IconBase(icon)
+		if (lowName and (bLow == lowName or find(lowName, bLow, 1, true))) or (lowIc and bIc and lowIc == bIc) then
+			local r = Tracker.ResolveAuraRemaining("player", bName, tonumber(spellId) or 0, duration, expTime, now, icon, i)
+			if r > buffRem then buffRem = r end
+		end
+	end
+
+	local isImm = IsEntryImmunity(gName, g.bonus, g.icon, g.text)
+	return buffRem, buffDur, cdRem, cdDur, isImm
+end
+Tracker.GetGearBuffAndCooldown = GetGearBuffAndCooldown
 
 function Tracker.CollectPlayerBuffs(ctx, cfg, out)
 	Tracker.SyncTick(ctx)
@@ -911,8 +1143,7 @@ function Tracker.CollectPlayerBuffs(ctx, cfg, out)
 
 	local abuffs = _G.AZS_BUFFS
 	if type(abuffs) == "table" and #abuffs > 0 then
-		local updatedAt = tonumber(_G.AZS_BUFFS_UPDATED) or now
-		local dt = max(0, now - updatedAt)
+		local dt = GetAzsBuffsElapsed(ctx)
 		for i = 1, #abuffs do
 			local b = abuffs[i]
 			local rawSpell = b and b.spell

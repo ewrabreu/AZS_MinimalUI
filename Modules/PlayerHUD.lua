@@ -322,6 +322,9 @@ local function ShowItemTooltip(self)
 	if g.text and g.text ~= "" then
 		GameTooltip:AddLine(gsub(g.text, " · ", "\n"), 1, 1, 1, true)
 	end
+	if self._buffRem and self._buffRem > 0.05 then
+		GameTooltip:AddLine(fmt("Active: %s remaining", FormatShortTime(self._buffRem, true)), 0.35, 1.0, 0.65)
+	end
 	if self._cdRem and self._cdRem > 0.05 then
 		GameTooltip:AddLine(fmt("Cooldown: %s", FormatShortTime(self._cdRem, true)), 1.0, 0.82, 0.25)
 	end
@@ -388,7 +391,8 @@ local function ShowPassiveTooltip(self)
 		GameTooltip:SetUnitBuff("player", e.auraIndex)
 	else
 		local r, g, b = 1, 0.92, 0.55
-		if e.cat == "talent" then r, g, b = 0.84, 0.64, 1.0
+		if e.cat == "immune" then r, g, b = 0.22, 1.00, 0.52
+		elseif e.cat == "talent" then r, g, b = 0.84, 0.64, 1.0
 		elseif e.cat == "capstone" then r, g, b = 1.0, 0.84, 0.28
 		elseif e.cat == "race" then r, g, b = 1.0, 0.72, 0.32
 		elseif e.cat == "power" then r, g, b = 1.0, 0.55, 0.12
@@ -666,7 +670,7 @@ local function UpdateMountSlot(ctx)
 	end
 end
 
-local function UpdateItemSlots()
+local function UpdateItemSlots(ctx)
 	local gear = _G.AZS_GEAR
 	local hasGear = type(gear) == "table"
 	for i = 1, NUM_ITEMS do
@@ -678,25 +682,40 @@ local function UpdateItemSlots()
 			if slot._icon ~= icon then slot._icon = icon; slot.icon:SetTexture(icon) end
 			slot.icon:Show()
 			local col = (BT and BT.GetCategoryColor and BT.GetCategoryColor("item", g.rarity)) or COLORS.normal
-			slot.auraBorder:SetBackdropBorderColor(col[1], col[2], col[3], 0.95)
 			slot:SetAlpha(1.0)
 			SetText(slot.rankText, (g.slot == "amulet" and g.amount) and ("|cffffea89" .. tostring(g.amount) .. "|r") or "")
-			local tInfo = BT and BT.GetTimerFor and BT.GetTimerFor(g.name or g.bonus, g.icon)
-			local cdRem = (tInfo and not tInfo.ready and tInfo.rem and tInfo.rem > 0.05) and tInfo.rem or 0
-			slot._cdRem = cdRem
-			if cdRem > 0.05 then
-				local dur = (tInfo and tInfo.dur and tInfo.dur > 0) and tInfo.dur or 15
+			local buffRem, _, cdRem, cdDur, gImm = 0, 0, 0, 0, false
+			if BT and BT.GetGearBuffAndCooldown then
+				buffRem, _, cdRem, cdDur, gImm = BT.GetGearBuffAndCooldown(ctx, g)
+			end
+			slot._buffRem, slot._cdRem = buffRem, cdRem
+			if buffRem > 0.05 then
+				slot.cdOverlay:Hide()
+				slot.icon:SetVertexColor(1, 1, 1, 1)
+				if gImm then
+					slot.auraBorder:SetBackdropBorderColor(0.18, 0.96, 0.45, 1.0)
+				else
+					slot.auraBorder:SetBackdropBorderColor(0.20, 0.95, 0.72, 1.0)
+				end
+				SetText(slot.cdText, "|cff55ffbb" .. FormatShortTime(buffRem, true) .. "|r")
+			elseif cdRem > 0.05 then
+				local dur = (cdDur and cdDur > 0) and cdDur or 15
 				slot.cdOverlay:SetHeight(max(1, (SQ_SIZE - 4) * min(1.0, cdRem / dur)))
 				slot.cdOverlay:Show()
-				slot.icon:SetVertexColor(0.55, 0.55, 0.60, 1)
-				SetText(slot.cdText, FormatShortTime(cdRem, true))
+				slot.icon:SetVertexColor(0.50, 0.50, 0.56, 1)
+				slot.auraBorder:SetBackdropBorderColor(col[1], col[2], col[3], 0.85)
+				SetText(slot.cdText, "|cffffd100" .. FormatShortTime(cdRem, true) .. "|r")
 			else
 				slot.cdOverlay:Hide()
 				slot.icon:SetVertexColor(1, 1, 1, 1)
+				slot.auraBorder:SetBackdropBorderColor(col[1], col[2], col[3], 0.95)
 				SetText(slot.cdText, "")
 			end
+			if GameTooltip and GameTooltip:IsOwned(slot) and (ctx.tickId % 5 == 0) then
+				ShowItemTooltip(slot)
+			end
 		else
-			slot._gear, slot._cdRem = nil, 0
+			slot._gear, slot._buffRem, slot._cdRem = nil, 0, 0
 			slot.icon:Hide()
 			slot.cdOverlay:Hide()
 			slot.auraBorder:SetBackdropBorderColor(COLORS.verydarkgray[1], COLORS.verydarkgray[2], COLORS.verydarkgray[3], 0.65)
@@ -707,12 +726,31 @@ local function UpdateItemSlots()
 	end
 end
 
-local PassivePool, SeenPassive, TempRacials = {}, {}, {}
+local PassivePool, SeenPassive, TempRacials, TempActiveBuffs = {}, {}, {}, {}
 local function AcquirePassive(idx)
 	local e = PassivePool[idx]
 	if not e then e = {}; PassivePool[idx] = e end
 	e.cat, e.name, e.icon, e.sub, e.text, e.badge, e.rem, e.cdRem, e.auraIndex = nil, nil, nil, nil, nil, nil, 0, 0, nil
 	return e
+end
+
+local function PushActivePassive(n, cat, name, icon, rem, sub, text, badge, auraIndex)
+	local low = lower(name or "")
+	if low == "" then return n end
+	local existing = SeenPassive[low]
+	if existing then
+		if rem and rem > (existing.rem or 0) then existing.rem = rem end
+		if cat == "immune" then existing.cat = "immune" end
+		if badge and not existing.badge then existing.badge = badge end
+		if text and text ~= "" and (not existing.text or existing.text == "") then existing.text = text end
+		return n
+	end
+	if n >= MAX_PASSIVES then return n end
+	n = n + 1
+	local e = AcquirePassive(n)
+	e.cat, e.name, e.icon, e.rem, e.sub, e.text, e.badge, e.auraIndex = cat, name, icon, rem or 0, sub, text, badge, auraIndex
+	SeenPassive[low] = e
+	return n
 end
 
 local function LayoutPassiveOrbs(count)
@@ -735,49 +773,47 @@ local function UpdatePassiveCircles(ctx)
 	Wipe(SeenPassive)
 	local n = 0
 	local now = ctx.now
+	local checkImm = BT and BT.IsEntryImmunity
 
 	local pbuffs = _G.AZS_PLAYER_BUFFS
 	if type(pbuffs) == "table" and #pbuffs > 0 then
 		local runClock = ctx.runClock or 0
 		for i = 1, #pbuffs do
-			if n >= MAX_PASSIVES then break end
 			local pb = pbuffs[i]
 			if pb and pb.name then
 				local rem = (tonumber(pb.ends) or 0) - runClock
 				if rem > 0 or (tonumber(pb.duration) or 0) <= 0 then
-					local low = lower(pb.name)
-					if not SeenPassive[low] then
-						SeenPassive[low] = true
-						n = n + 1
-						local e = AcquirePassive(n)
-						e.cat, e.name = "buff", pb.name
-						e.icon = ResolveIcon(pb.icon)
-						e.sub = "Active Class Effect"
-						e.rem = rem > 0 and rem or 0
-						local st = tonumber(pb.stacks) or 0
-						e.badge = st > 1 and tostring(st) or nil
-					end
+					local st = tonumber(pb.stacks) or 0
+					local cat = (checkImm and checkImm(pb.name, pb.key, pb.icon, nil)) and "immune" or "buff"
+					n = PushActivePassive(n, cat, pb.name, ResolveIcon(pb.icon), rem > 0 and rem or 0,
+						cat == "immune" and "Immunity Active" or "Active Class Effect", nil, st > 1 and tostring(st) or nil, nil)
 				end
 			end
 		end
 	end
 
+	if BT and BT.GetActiveTrackedBuffs then
+		local tCount = BT.GetActiveTrackedBuffs(ctx, TempActiveBuffs)
+		for i = 1, tCount do
+			local tb = TempActiveBuffs[i]
+			if tb and tb.name and tb.rem and tb.rem > 0 then
+				local cat = tb.isImmune and "immune" or "buff"
+				local badge = (tb.stacks and tb.stacks > 1) and tostring(tb.stacks) or nil
+				n = PushActivePassive(n, cat, tb.name, tb.icon, tb.rem,
+					cat == "immune" and "Immunity Active" or "Active Buff", tb.tip, badge, nil)
+			end
+		end
+	end
+
 	for i = 1, 24 do
-		if n >= MAX_PASSIVES then break end
 		local bName, _, icon, count, _, duration, expTime, _, _, _, spellId = UnitBuff("player", i)
 		if not bName then break end
-		local low = lower(bName)
-		if not SeenPassive[low] then
-			SeenPassive[low] = true
-			local rem = (BT and BT.ResolveAuraRemaining)
-				and BT.ResolveAuraRemaining("player", bName, tonumber(spellId) or 0, duration, expTime, now, icon, i)
-				or ((expTime and expTime > now) and (expTime - now) or 0)
-			n = n + 1
-			local e = AcquirePassive(n)
-			e.cat, e.name, e.icon, e.auraIndex = "buff", bName, icon, i
-			e.rem = rem
-			e.badge = (count and count > 1) and tostring(count) or nil
-		end
+		local rem = (BT and BT.ResolveAuraRemaining)
+			and BT.ResolveAuraRemaining("player", bName, tonumber(spellId) or 0, duration, expTime, now, icon, i)
+			or ((expTime and expTime > now) and (expTime - now) or 0)
+		local cat = (checkImm and checkImm(bName, nil, icon, nil)) and "immune" or "buff"
+		n = PushActivePassive(n, cat, bName, icon, rem,
+			cat == "immune" and "Immunity Active" or nil, nil, (count and count > 1) and tostring(count) or nil, i)
 	end
 
 	if BT and BT.GetUnitRacials then
@@ -852,7 +888,11 @@ local function UpdatePassiveCircles(ctx)
 		local e = PassivePool[i]
 		orb._entry = e
 		if orb._icon ~= e.icon then orb._icon = e.icon; orb.icon:SetTexture(e.icon or NS.QUESTION_ICON) end
-		if e.cat == "buff" then
+		if e.cat == "immune" then
+			orb.border:SetVertexColor(0.18, 0.96, 0.45, 1.0)
+			orb.highlight:SetVertexColor(0.22, 1.00, 0.52, 0.85)
+			orb.highlight:Show()
+		elseif e.cat == "buff" then
 			orb.border:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 1.0)
 			orb.highlight:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.65)
 			orb.highlight:Show()
@@ -995,14 +1035,15 @@ function Mod.Update(ctx)
 
 	if isImmune then
 		local immPulse = 0.55 + 0.35 * sin(ctx.now * 6.5)
+		ShieldBar:Hide()
 		HPBar:SetMinMaxValues(0, 100)
 		HPBar:SetValue(100)
+		HPBar:SetStatusBarColor(0.14, 0.90, 0.36, 1.0)
+		HPBar.case:SetVertexColor(0.55, 1.0, 0.68, 1.0)
 		HPBar.threatGlow:SetVertexColor(0.15, 0.95, 0.42, immPulse)
 		HPBar.threatGlow:Show()
 		if not lastImmune then
 			lastImmune = true
-			HPBar:SetStatusBarColor(0.14, 0.90, 0.36, 1.0)
-			HPBar.case:SetVertexColor(0.55, 1.0, 0.68, 1.0)
 			HPBar.leftText:Hide()
 			HPBar.rightText:Hide()
 			HPBar.immuneText:Show()
@@ -1128,7 +1169,7 @@ function Mod.Update(ctx)
 		end
 	end
 
-	UpdateItemSlots()
+	UpdateItemSlots(ctx)
 	UpdateMountSlot(ctx)
 	UpdatePassiveCircles(ctx)
 	UpdateMiniParty(ctx)

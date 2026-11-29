@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 if type(NS) ~= "table" then _G.AZS_MinimalUI_NS = _G.AZS_MinimalUI_NS or {}; NS = _G.AZS_MinimalUI_NS end
 NS.ADDON_NAME     = ADDON_NAME or "AZS_MinimalUI"
-NS.VERSION        = "3.6.2"
+NS.VERSION        = "3.6.3"
 NS.LAYOUT_VERSION = 44
 NS.AZS_MEDIA      = "Interface\\AddOns\\AzerothSurvivorsUI\\Assets\\"
 NS.OWN_MEDIA      = "Interface\\AddOns\\AZS_MinimalUI\\Assets\\"
@@ -173,14 +173,14 @@ NS.MODULE_DEFS = {
 	{ key = "ClassExtra",      label = "Class Extra (Darkness)",       desc = "Rogue Path of Darkness active button, cooldown & duration",             modes = M2, defaultMode = "minimal",  boxes = { "ClassExtra" } },
 	{ key = "SummonTracker",   label = "Pets, Summons & Totems",       desc = "Live counts and durations for active summons and totems",               modes = M2, defaultMode = "minimal",  boxes = { "SummonTracker" } },
 	{ key = "StoredBadge",     label = "Revive Alert (Ally Down)",     desc = "Downed ally revive banner (Stored Levels flash on XP Bar)",             modes = M3, defaultMode = "minimal",  boxes = { "StoredBadge" },               azsParts = { "levels", "revive" } },
-	{ key = "StatsPanel",      label = "Stats Panel",                  desc = "Survivability, caps, Luck, Account Gold, and stats",                    modes = M2, defaultMode = "minimal",  boxes = { "StatsPanel" } },
+	{ key = "StatsPanel",      label = "Stats Panel",                  desc = "Survivability, caps, Luck, Gold (Original: native Run Stats)",          modes = M3, defaultMode = "minimal",  boxes = { "StatsPanel" } },
 	{ key = "MeterPanel",      label = "Damage & Heal Meter (5 Tabs)", desc = "DPS, Total, Party Total, Boss DPS per player, and Healing",             modes = M3, defaultMode = "minimal",  boxes = { "MeterPanel" },                azsParts = { "meter" } },
 	{ key = "LootPanel",       label = "Loot & Drops (0.8.0)",         desc = "Stars, Sets, Upgrades, ground sacks, chests, and run gold",             modes = M3, defaultMode = "minimal",  boxes = { "LootPanel" },                 azsParts = { "loot" } },
-	{ key = "RunObjectives",   label = "Affixes, Hexes & Bosses",      desc = "Heroic affixes, Cursed Chest hexes, dungeon keys & boss checklist",     modes = M2, defaultMode = "minimal",  boxes = { "RunObjectives" } },
+	{ key = "RunObjectives",   label = "Affixes, Hexes & Bosses",      desc = "Heroic affixes, hexes & bosses (Original: native Run Tracker)",         modes = M3, defaultMode = "minimal",  boxes = { "RunObjectives" } },
 	{ key = "HolidayCurrency", label = "Holiday Event Currency",       desc = "Tracks active seasonal festival currency collected during the run",     modes = M2, defaultMode = "minimal",  boxes = { "HolidayCurrency" } },
 	{ key = "EliteTimer",      label = "Elite Spawn Timer",            desc = "Tracks elite wave countdowns and Lair Guardian respawns",               modes = M2, defaultMode = "minimal",  boxes = { "EliteTimer" } },
 	{ key = "DamageFeed",      label = "Damage Numbers",               desc = "Minimal: side feed · Original: WoW floating combat text",               modes = M3, defaultMode = "minimal",  boxes = { "DamageNormal", "DamageCrit" } },
-	{ key = "Nameplates",      label = "Enemy Health (Nameplates)",    desc = "Minimal: clean bars + rarity · Original: WoW plates",                   modes = M3, defaultMode = "minimal" },
+	{ key = "Nameplates",      label = "Enemy Health (Nameplates)",    desc = "Minimal: ARPG bars + HP + 4 tiers (Normal/Elite/Lair/Objective)",     modes = M3, defaultMode = "minimal" },
 	{ key = "Compass",         label = "360° Compass",                 desc = "Radar for chests, lairs, portals, totems, and downed allies",           modes = M3, defaultMode = "minimal",  boxes = { "Compass" },                   azsParts = { "flag" } },
 	{ key = "WorldPins",       label = "3D World Crystals",            desc = "Floating ground markers over chests (normal/boss/cursed) & lairs",      modes = M2, defaultMode = "minimal" },
 	{ key = "Minimap",         label = "Minimap",                      desc = "WoW minimap framed with Minimal UI borders, Original, or Off",          modes = M3, defaultMode = "minimal",  boxes = { "Minimap" } },

@@ -1,22 +1,64 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
-local max, tonumber, tostring, type, pairs, pcall, select = math.max, tonumber, tostring, type, pairs, pcall, select
+local floor, max, tonumber, tostring, type, pairs, pcall = math.floor, math.max, tonumber, tostring, type, pairs, pcall
 local lower, find = string.lower, string.find
 local GetTime, WorldFrame = GetTime, WorldFrame
-local COLORS, Wipe, SetText = NS.COLORS, NS.Wipe, NS.SetText
+local COLORS, Wipe, SetText, FormatNumber = NS.COLORS, NS.Wipe, NS.SetText, NS.FormatNumber
 
-local SkinnedPlates, KnownUnitRankByName = {}, {}
-local NonPlates = setmetatable({}, { __mode = "k" })
-local lastWorldChildrenCount, lastFullScanTime, lastAppliedMode = -1, 0, nil
+local TEX_BAR        = NS.OwnMedia("hp_sym_bar")
+local TEX_BAR_OBJ    = NS.OwnMedia("hp_sym_bar_obj")
+local TEX_BAR_HL     = NS.OwnMedia("hp_sym_bar_highlight")
+local TEX_CASE       = NS.OwnMedia("hp_sym_case")
+local TEX_CASE_GLOW  = NS.OwnMedia("hp_sym_case_glow")
+local BORDER_TEXTURE = "Interface\\Tooltips\\Nameplate-Border"
+
+local CASE_SCALE_W = 208 / 112
+local CASE_SCALE_H = 71 / 14
+
+local CAT_NORMAL_COL = { 0.90, 0.14, 0.18 }
+local CAT_ELITE_COL  = { 0.68, 0.26, 0.98 }
+local CAT_LAIR_COL   = { 1.00, 0.50, 0.10 }
+local CAT_OBJ_COL    = { 1.00, 1.00, 1.00 }
+
+local NAME_ELITE_COL = { 0.80, 0.50, 1.00 }
+local NAME_LAIR_COL  = { 1.00, 0.60, 0.18 }
+local NAME_OBJ_COL   = { 1.00, 0.86, 0.44 }
+local GLOW_LAIR_COL  = { 1.00, 0.48, 0.10, 0.42 }
+local GLOW_OBJ_COL   = { 1.00, 0.34, 0.52, 0.58 }
 
 local PLATE_SIZES = {
-	[1] = { normW = 46, normH = 4, eliteW = 64, eliteH = 5, bossW = 84,  bossH = 7 },
-	[2] = { normW = 56, normH = 5, eliteW = 76, eliteH = 6, bossW = 100, bossH = 8 },
-	[3] = { normW = 68, normH = 6, eliteW = 90, eliteH = 7, bossW = 118, bossH = 9 },
+	[1] = {
+		[0] = { w = 66,  h = 10, hpFont = 8,  nameFont = 9  },
+		[1] = { w = 84,  h = 12, hpFont = 9,  nameFont = 10 },
+		[2] = { w = 96,  h = 13, hpFont = 9,  nameFont = 11 },
+		[3] = { w = 112, h = 15, hpFont = 10, nameFont = 12 },
+	},
+	[2] = {
+		[0] = { w = 76,  h = 11, hpFont = 9,  nameFont = 9  },
+		[1] = { w = 96,  h = 13, hpFont = 9,  nameFont = 11 },
+		[2] = { w = 110, h = 14, hpFont = 10, nameFont = 11 },
+		[3] = { w = 126, h = 16, hpFont = 10, nameFont = 12 },
+	},
+	[3] = {
+		[0] = { w = 88,  h = 12, hpFont = 9,  nameFont = 10 },
+		[1] = { w = 110, h = 14, hpFont = 10, nameFont = 11 },
+		[2] = { w = 124, h = 16, hpFont = 10, nameFont = 12 },
+		[3] = { w = 142, h = 18, hpFont = 11, nameFont = 13 },
+	},
 }
 
+local SkinnedPlates, KnownUnitTierByName = {}, {}
+local NamedNonPlates = setmetatable({}, { __mode = "k" })
+local lastWorldChildrenCount, lastFullScanTime, lastAppliedMode = -1, 0, nil
+
+local function SetTier(name, tier)
+	if type(name) == "string" and name ~= "" and tier > (KnownUnitTierByName[name] or 0) then
+		KnownUnitTierByName[name] = tier
+	end
+end
+
 local function RefreshKnownUnitRanks()
-	Wipe(KnownUnitRankByName)
+	Wipe(KnownUnitTierByName)
 	if type(_G.AZS_WorldUnits) == "function" then
 		local ok, units = pcall(_G.AZS_WorldUnits, 1)
 		if ok and type(units) == "table" then
@@ -24,8 +66,8 @@ local function RefreshKnownUnitRanks()
 				local u = units[i]
 				if u and u.alive and not u.player and u.name then
 					local r = tonumber(u.rank) or 0
-					local tier = (r == 3) and 3 or ((r == 2 or r == 4) and 2 or 1)
-					if tier > (KnownUnitRankByName[u.name] or 0) then KnownUnitRankByName[u.name] = tier end
+					if r >= 3 then SetTier(u.name, 3)
+					elseif r >= 1 then SetTier(u.name, 1) end
 				end
 			end
 		end
@@ -34,31 +76,49 @@ local function RefreshKnownUnitRanks()
 		local lairs = _G.AZS_LAIRS
 		for i = 1, #lairs do
 			local l = lairs[i]
-			if l and l.state == "awake" and l.name and (KnownUnitRankByName[l.name] or 0) < 2 then
-				KnownUnitRankByName[l.name] = 2
+			if l and l.state ~= "empty" and l.name then
+				SetTier(l.name, 2)
 			end
+		end
+	end
+	if type(_G.AZS_SCHEDULE) == "table" then
+		local sched = _G.AZS_SCHEDULE
+		for i = 1, #sched do
+			local b = sched[i]
+			if b and b.name then SetTier(b.name, 3) end
 		end
 	end
 	if type(_G.AZS_UNITS) == "table" then
 		local bosses = _G.AZS_UNITS
 		for i = 1, #bosses do
 			local b = bosses[i]
-			if b and b.name then KnownUnitRankByName[b.name] = 3 end
+			if b and b.name then SetTier(b.name, 3) end
 		end
 	end
 end
 
 local function IsBlizzardNameplate(frame)
-	if not frame or frame._azsMinUI_Own or frame._azsMinUI or frame:GetObjectType() ~= "Frame" then return false end
-	local name = frame:GetName()
+	if not frame or frame._azsMinUI_Own or frame._azsMinUI then return false end
+	if not (frame.GetRegions and frame.GetChildren) then return false end
+	local name = frame.GetName and frame:GetName()
 	if name and not find(lower(name), "nameplate", 1, true) then return false end
+	local firstChild = frame:GetChildren()
+	local hasStatusBar = firstChild and firstChild.IsObjectType and firstChild:IsObjectType("StatusBar")
+	local firstReg = frame:GetRegions()
+	if hasStatusBar and firstReg and firstReg.GetTexture then
+		local t = firstReg:GetTexture()
+		if t == BORDER_TEXTURE or (type(t) == "string" and find(lower(t), "nameplate", 1, true)) then
+			return true
+		end
+	end
 	local children = { frame:GetChildren() }
 	local statusBars = 0
 	for i = 1, #children do
 		local c = children[i]
-		if c and c.GetObjectType and c:GetObjectType() == "StatusBar" then statusBars = statusBars + 1 end
+		if c and c.IsObjectType and c:IsObjectType("StatusBar") then statusBars = statusBars + 1 end
 	end
 	if statusBars >= 2 then return true end
+	if statusBars == 0 then return false end
 	local regions = { frame:GetRegions() }
 	local hasFont, texCount = false, 0
 	for i = 1, #regions do
@@ -79,34 +139,55 @@ local function IsBlizzardNameplate(frame)
 			end
 		end
 	end
-	return (statusBars == 1 and hasFont and texCount >= 2)
+	return (hasFont and texCount >= 2)
+end
+
+local function HideIfVisible(obj)
+	if obj and obj.GetAlpha and obj:GetAlpha() > 0 then obj:SetAlpha(0) end
 end
 
 local function NukeBlizzardVisuals(d)
-	if d.isNuked then return end
 	if d.origHpBar then
-		d.origHpBar:SetAlpha(0)
-		d.origHpBar:SetStatusBarTexture("")
-		for i = 1, #d.hpRegs do d.hpRegs[i]:SetAlpha(0) end
+		HideIfVisible(d.origHpBar)
+		local st = d.origHpBar:GetStatusBarTexture()
+		HideIfVisible(st)
+		for i = 1, #d.hpRegs do HideIfVisible(d.hpRegs[i]) end
 	end
-	if d.origCastBar then d.origCastBar:SetAlpha(0); d.origCastBar:Hide() end
-	if d.origName then d.origName:SetAlpha(0); d.origName:SetHeight(0.001) end
-	if d.origLevel then d.origLevel:SetAlpha(0); d.origLevel:SetHeight(0.001) end
-	if d.bossIcon then d.bossIcon:SetAlpha(0); d.bossIcon:SetSize(0.001, 0.001) end
-	if d.stateIcon then d.stateIcon:SetAlpha(0); d.stateIcon:SetSize(0.001, 0.001) end
+	if d.origCastBar then
+		HideIfVisible(d.origCastBar)
+		if d.origCastBar:IsShown() then d.origCastBar:Hide() end
+	end
+	if d.origName then
+		HideIfVisible(d.origName)
+		if not d.isNuked then d.origName:SetHeight(0.001) end
+	end
+	if d.origLevel then
+		HideIfVisible(d.origLevel)
+		if not d.isNuked then d.origLevel:SetHeight(0.001) end
+	end
+	if d.bossIcon then
+		HideIfVisible(d.bossIcon)
+		if not d.isNuked then d.bossIcon:SetSize(0.001, 0.001) end
+	end
+	if d.stateIcon then
+		HideIfVisible(d.stateIcon)
+		if not d.isNuked then d.stateIcon:SetSize(0.001, 0.001) end
+	end
 	for i = 1, #d.nukedTextures do
 		local tex = d.nukedTextures[i].tex
-		tex:SetTexture(nil); tex:SetAlpha(0); tex:Hide()
+		HideIfVisible(tex)
+		if tex:IsShown() then tex:Hide() end
 	end
 	d.isRestored, d.isNuked = false, true
 end
 
 local function RestoreBlizzardVisuals(d)
-	if d.bar then d.bar:Hide() end
+	if d.holder then d.holder:Hide() end
 	if d.isRestored then return end
 	if d.origHpBar then
 		d.origHpBar:SetAlpha(1)
-		d.origHpBar:SetStatusBarTexture(d.origHpTex or "Interface\\TargetingFrame\\UI-StatusBar")
+		local st = d.origHpBar:GetStatusBarTexture()
+		if st then st:SetAlpha(1) end
 		for i = 1, #d.hpRegs do d.hpRegs[i]:SetAlpha(1) end
 	end
 	if d.origCastBar then d.origCastBar:SetAlpha(1) end
@@ -126,8 +207,39 @@ end
 local function SyncBarValues(d)
 	if not (d and d.origHpBar and d.bar) then return end
 	local minV, maxV = d.origHpBar:GetMinMaxValues()
-	d.bar:SetMinMaxValues(minV or 0, maxV or 100)
-	d.bar:SetValue(d.origHpBar:GetValue() or 0)
+	local cur = d.origHpBar:GetValue() or 0
+	minV, maxV = minV or 0, maxV or 100
+	d.bar:SetMinMaxValues(minV, maxV)
+	d.bar:SetValue(cur)
+	if d.hpText then
+		local rounded = floor(cur + 0.5)
+		if d.lastHpVal ~= rounded then
+			d.lastHpVal = rounded
+			SetText(d.hpText, FormatNumber(rounded))
+		end
+	end
+end
+
+local function ResolveTier(d, rawName)
+	local tier = KnownUnitTierByName[rawName] or 0
+	if tier < 3 then
+		if d.bossIcon and d.bossIcon:IsShown() then
+			tier = 3
+		elseif d.origHpBar and d.origHpBar.GetStatusBarColor then
+			local r, g, b = d.origHpBar:GetStatusBarColor()
+			if r and g and b and r > 0.45 and b > 0.65 and g < 0.45 then
+				tier = 3
+			end
+		end
+	end
+	if tier == 0 and rawName ~= "" then
+		local low = lower(rawName)
+		if find(low, "goblin", 1, true) then tier = 3 end
+	end
+	if tier == 0 and d.stateIcon and d.stateIcon:IsShown() then
+		tier = 1
+	end
+	return tier
 end
 
 local function UpdateSkinnedPlate(plate)
@@ -135,49 +247,86 @@ local function UpdateSkinnedPlate(plate)
 	if not d then return end
 	local mode = NS.GetModuleMode("Nameplates")
 	if mode == "original" then RestoreBlizzardVisuals(d); return
-	elseif mode == "off" then NukeBlizzardVisuals(d); d.bar:Hide(); return end
+	elseif mode == "off" then NukeBlizzardVisuals(d); d.holder:Hide(); return end
 
 	NukeBlizzardVisuals(d)
-	if not plate:IsShown() then d.bar:Hide(); return end
+	if not plate:IsShown() then d.holder:Hide(); return end
+	SyncBarValues(d)
 	local DB = NS.DB
 	local cfg = (DB and DB.plates) or NS.DEFAULTS.plates
-	d.bar:Show()
-	local sz = PLATE_SIZES[cfg.sizeMode or 2] or PLATE_SIZES[2]
+	d.holder:Show()
+
 	local rawName = (d.origName and d.origName:GetText()) or ""
-	local tier = KnownUnitRankByName[rawName] or 0
-	if tier == 0 then
-		if d.bossIcon and d.bossIcon:IsShown() then tier = 3
-		elseif d.stateIcon and d.stateIcon:IsShown() then
-			tier = find(lower(tostring(d.stateIcon:GetTexture() or "")), "rare", 1, true) and 2 or 1
+	local tier = ResolveTier(d, rawName)
+	local sizeTable = PLATE_SIZES[cfg.sizeMode or 2] or PLATE_SIZES[2]
+	local spec = sizeTable[tier] or sizeTable[0]
+	local w, h = spec.w, spec.h
+
+	if d.lastW ~= w or d.lastH ~= h then
+		d.lastW, d.lastH = w, h
+		d.holder:SetSize(w, h)
+		local cw, ch = w * CASE_SCALE_W, h * CASE_SCALE_H
+		d.case:SetSize(cw, ch)
+		d.glow:SetSize(cw, ch)
+	end
+
+	local useCatCol = (cfg.colorRarityNames ~= false)
+	local wantTex = (tier >= 3 and useCatCol) and TEX_BAR_OBJ or TEX_BAR
+	if d.lastTex ~= wantTex then
+		d.lastTex = wantTex
+		d.bar:SetStatusBarTexture(wantTex)
+		d.lastBarCol = nil
+	end
+
+	local barCol, nameCol, glowCol = CAT_NORMAL_COL, nil, nil
+	if useCatCol then
+		if tier >= 3 then
+			barCol, nameCol, glowCol = CAT_OBJ_COL, NAME_OBJ_COL, GLOW_OBJ_COL
+		elseif tier == 2 then
+			barCol, nameCol, glowCol = CAT_LAIR_COL, NAME_LAIR_COL, GLOW_LAIR_COL
+		elseif tier == 1 then
+			barCol, nameCol = CAT_ELITE_COL, NAME_ELITE_COL
 		end
 	end
 
-	local w, h, showName, fontDelta = sz.normW, sz.normH, cfg.showNormalNames, -2
-	local barCol, nameCol = COLORS.mobRed, nil
-	if tier >= 3 then
-		w, h, showName, fontDelta = sz.bossW, sz.bossH, true, 0
-		if cfg.colorRarityNames then barCol, nameCol = COLORS.bossOrange, COLORS.bossOrange end
-	elseif tier == 2 then
-		w, h, showName, fontDelta = sz.eliteW, sz.eliteH, true, 0
-		if cfg.colorRarityNames then barCol, nameCol = COLORS.rarePurple, COLORS.rarePurple end
-	elseif tier == 1 then
-		w, h, showName, fontDelta = sz.eliteW, sz.eliteH, true, 0
-		if cfg.colorRarityNames then barCol, nameCol = COLORS.eliteBlue, COLORS.eliteBlue end
+	if d.lastBarCol ~= barCol then
+		d.lastBarCol = barCol
+		d.bar:SetStatusBarColor(barCol[1], barCol[2], barCol[3], 1)
 	end
 
-	if d.lastW ~= w or d.lastH ~= h then d.bar:SetSize(w, h); d.lastW, d.lastH = w, h end
-	if d.lastBarCol ~= barCol then d.lastBarCol = barCol; d.bar:SetStatusBarColor(barCol[1], barCol[2], barCol[3], 0.96) end
+	if d.lastGlowCol ~= glowCol then
+		d.lastGlowCol = glowCol
+		if glowCol then
+			d.glow:SetVertexColor(glowCol[1], glowCol[2], glowCol[3], glowCol[4])
+			d.glow:Show()
+		else
+			d.glow:Hide()
+		end
+	end
+
+	if d.lastCaseUi ~= COLORS.ui then
+		d.lastCaseUi = COLORS.ui
+		d.case:SetVertexColor(COLORS.ui[1], COLORS.ui[2], COLORS.ui[3], 1)
+	end
+
+	local fontPath = NS.GetFontPath()
+	local hpFontSize = spec.hpFont
+	if d.lastHpFontPath ~= fontPath or d.lastHpFontSize ~= hpFontSize then
+		d.hpText:SetFont(fontPath, hpFontSize, "OUTLINE")
+		d.lastHpFontPath, d.lastHpFontSize = fontPath, hpFontSize
+	end
+
+	local showName = (tier >= 1) or (cfg.showNormalNames == true)
 	if showName and rawName ~= "" then
-		local fontPath = NS.GetFontPath()
-		local fontSize = max(8, ((DB and DB.fontSize) or 11) + fontDelta)
-		if d.lastFontPath ~= fontPath or d.lastFontSize ~= fontSize then
-			d.nameLabel:SetFont(fontPath, fontSize, "OUTLINE")
-			d.lastFontPath, d.lastFontSize = fontPath, fontSize
+		local nameFontSize = spec.nameFont
+		if d.lastFontPath ~= fontPath or d.lastFontSize ~= nameFontSize then
+			d.nameLabel:SetFont(fontPath, nameFontSize, "OUTLINE")
+			d.lastFontPath, d.lastFontSize = fontPath, nameFontSize
 		end
 		if d.lastNameCol ~= nameCol then
 			d.lastNameCol = nameCol
 			if nameCol then d.nameLabel:SetTextColor(nameCol[1], nameCol[2], nameCol[3], 1)
-			else d.nameLabel:SetTextColor(0.90, 0.90, 0.90, 1) end
+			else d.nameLabel:SetTextColor(0.92, 0.92, 0.92, 1) end
 		end
 		SetText(d.nameLabel, rawName)
 		d.nameLabel:Show()
@@ -192,13 +341,11 @@ local function SkinBlizzardNameplate(plate)
 	local children = { plate:GetChildren() }
 	for i = 1, #children do
 		local c = children[i]
-		if c and c.GetObjectType and c:GetObjectType() == "StatusBar" then
+		if c and c.IsObjectType and c:IsObjectType("StatusBar") then
 			if not origHpBar then origHpBar = c elseif not origCastBar then origCastBar = c end
 		end
 	end
 	if not origHpBar then return end
-	local origHpTexObj = origHpBar:GetStatusBarTexture()
-	local origHpTex = (origHpTexObj and origHpTexObj:GetTexture()) or "Interface\\TargetingFrame\\UI-StatusBar"
 	local hpRegs, rawHpRegs = {}, { origHpBar:GetRegions() }
 	for i = 1, #rawHpRegs do
 		if rawHpRegs[i] and rawHpRegs[i].SetAlpha then hpRegs[#hpRegs + 1] = rawHpRegs[i] end
@@ -232,32 +379,64 @@ local function SkinBlizzardNameplate(plate)
 			if NS.GetModuleMode("Nameplates") ~= "original" then self:SetAlpha(0); self:Hide() end
 		end)
 	end
-	local bar = CreateFrame("StatusBar", nil, plate)
+
+	local holder = CreateFrame("Frame", nil, plate)
+	holder._azsMinUI_Own = true
+	holder:EnableMouse(false)
+	holder:SetFrameLevel(max(plate:GetFrameLevel(), origHpBar:GetFrameLevel()) + 2)
+	holder:SetPoint("CENTER", origHpBar, "CENTER", 0, 0)
+	holder:SetSize(76, 11)
+
+	local glow = holder:CreateTexture(nil, "BACKGROUND")
+	glow:SetSize(76 * CASE_SCALE_W, 11 * CASE_SCALE_H)
+	glow:SetPoint("CENTER", holder, "CENTER", 0, -1)
+	glow:SetTexture(TEX_CASE_GLOW)
+	glow:Hide()
+
+	local case = holder:CreateTexture(nil, "ARTWORK")
+	case:SetSize(76 * CASE_SCALE_W, 11 * CASE_SCALE_H)
+	case:SetPoint("CENTER", holder, "CENTER", 0, -1)
+	case:SetTexture(TEX_CASE)
+	case:SetVertexColor(COLORS.ui[1], COLORS.ui[2], COLORS.ui[3], 1)
+
+	local bar = CreateFrame("StatusBar", nil, holder)
 	bar._azsMinUI_Own = true
-	bar:SetPoint("CENTER", plate, "CENTER", 0, -2)
-	bar:SetSize(56, 5)
-	bar:SetStatusBarTexture(NS.OwnMedia("bar_minimal"))
-	bar:SetStatusBarColor(COLORS.mobRed[1], COLORS.mobRed[2], COLORS.mobRed[3], 0.96)
-	local border = bar:CreateTexture(nil, "BACKGROUND")
-	border:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
-	border:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
-	border:SetTexture(NS.OwnMedia("blank"))
-	border:SetVertexColor(0.02, 0.02, 0.04, 0.92)
-	local bg = bar:CreateTexture(nil, "BORDER")
-	bg:SetAllPoints(bar)
-	bg:SetTexture(NS.OwnMedia("bar_minimal"))
-	bg:SetVertexColor(0.08, 0.09, 0.12, 0.85)
-	local nameLabel = bar:CreateFontString(nil, "OVERLAY")
-	nameLabel:SetPoint("BOTTOM", bar, "TOP", 0, 3)
+	bar:SetAllPoints(holder)
+	bar:SetFrameLevel(holder:GetFrameLevel() + 1)
+	bar:SetStatusBarTexture(TEX_BAR)
+	bar:SetStatusBarColor(CAT_NORMAL_COL[1], CAT_NORMAL_COL[2], CAT_NORMAL_COL[3], 1)
+
+	local hl = bar:CreateTexture(nil, "OVERLAY")
+	hl:SetAllPoints(bar)
+	hl:SetTexture(TEX_BAR_HL)
+	hl:SetVertexColor(1, 1, 1, 0.20)
+
+	local txtLayer = CreateFrame("Frame", nil, bar)
+	txtLayer:SetAllPoints(bar)
+	txtLayer:SetFrameLevel(bar:GetFrameLevel() + 2)
+
+	local hpText = txtLayer:CreateFontString(nil, "OVERLAY")
+	hpText:SetPoint("CENTER", txtLayer, "CENTER", 0, 1)
+	hpText:SetJustifyH("CENTER")
+	hpText:SetTextColor(1, 1, 1, 1)
+	hpText:SetShadowColor(0, 0, 0, 1)
+	hpText:SetShadowOffset(1, -1)
+	hpText:SetFont(NS.GetFontPath(), 9, "OUTLINE")
+
+	local nameLabel = txtLayer:CreateFontString(nil, "OVERLAY")
+	nameLabel:SetPoint("BOTTOM", holder, "TOP", 0, 4)
 	nameLabel:SetJustifyH("CENTER")
-	nameLabel:SetShadowColor(0, 0, 0, 0.95)
+	nameLabel:SetShadowColor(0, 0, 0, 0.98)
 	nameLabel:SetShadowOffset(1, -1)
 	nameLabel:SetFont(NS.GetFontPath(), 11, "OUTLINE")
+	nameLabel:Hide()
+
 	local data = {
-		origHpBar = origHpBar, origHpTex = origHpTex, hpRegs = hpRegs, origCastBar = origCastBar,
+		origHpBar = origHpBar, hpRegs = hpRegs, origCastBar = origCastBar,
 		origName = origName, origNameH = origNameH, origLevel = origLevel, origLevelH = origLevelH,
 		bossIcon = bossIcon, bossW = bossW, bossH = bossH, stateIcon = stateIcon, stateW = stateW, stateH = stateH,
-		nukedTextures = nukedTextures, bar = bar, nameLabel = nameLabel, isRestored = false, isNuked = false,
+		nukedTextures = nukedTextures, holder = holder, glow = glow, case = case, bar = bar, hpText = hpText,
+		nameLabel = nameLabel, lastTex = TEX_BAR, isRestored = false, isNuked = false,
 	}
 	SkinnedPlates[plate] = data
 	if origHpBar.HookScript then
@@ -266,19 +445,24 @@ local function SkinBlizzardNameplate(plate)
 	end
 	if plate.HookScript then
 		plate:HookScript("OnShow", function(self) data.isNuked = false; SyncBarValues(data); UpdateSkinnedPlate(self) end)
-		plate:HookScript("OnHide", function() bar:Hide() end)
+		plate:HookScript("OnHide", function() holder:Hide() end)
 	end
 	SyncBarValues(data)
 	UpdateSkinnedPlate(plate)
 end
 
-local function ScanWorldChildren(i, n, ...)
-	if i > n then return end
-	local child = select(i, ...)
-	if child and not SkinnedPlates[child] and not NonPlates[child] then
-		if IsBlizzardNameplate(child) then SkinBlizzardNameplate(child) else NonPlates[child] = true end
+local function ScanWorldChildren()
+	local children = { WorldFrame:GetChildren() }
+	for i = 1, #children do
+		local child = children[i]
+		if child and not SkinnedPlates[child] and not NamedNonPlates[child] then
+			if IsBlizzardNameplate(child) then
+				SkinBlizzardNameplate(child)
+			elseif child.GetName and child:GetName() then
+				NamedNonPlates[child] = true
+			end
+		end
 	end
-	return ScanWorldChildren(i + 1, n, ...)
 end
 
 local Mod = {}
@@ -293,16 +477,16 @@ function Mod.ScanAndUpdate()
 	elseif mode == "off" then
 		if lastAppliedMode ~= "off" then
 			lastAppliedMode = "off"
-			for _, d in pairs(SkinnedPlates) do NukeBlizzardVisuals(d); if d.bar then d.bar:Hide() end end
+			for _, d in pairs(SkinnedPlates) do NukeBlizzardVisuals(d); if d.holder then d.holder:Hide() end end
 		end
 		return
 	end
 	lastAppliedMode = "minimal"
 	local now = GetTime()
 	local numChildren = WorldFrame:GetNumChildren()
-	if numChildren ~= lastWorldChildrenCount or (now - lastFullScanTime) >= 0.35 then
+	if numChildren ~= lastWorldChildrenCount or (now - lastFullScanTime) >= 0.25 then
 		lastWorldChildrenCount, lastFullScanTime = numChildren, now
-		if numChildren > 0 then ScanWorldChildren(1, numChildren, WorldFrame:GetChildren()) end
+		if numChildren > 0 then ScanWorldChildren() end
 	end
 	for plate in pairs(SkinnedPlates) do
 		if plate:IsShown() then UpdateSkinnedPlate(plate) end
@@ -315,7 +499,7 @@ end
 
 function Mod.ApplyTheme()
 	for _, d in pairs(SkinnedPlates) do
-		d.lastBarCol, d.lastNameCol = nil, nil
+		d.lastCaseUi, d.lastBarCol, d.lastNameCol = nil, nil, nil
 	end
 end
 
