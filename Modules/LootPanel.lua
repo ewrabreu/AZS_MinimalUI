@@ -3,7 +3,7 @@ if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local floor, max, min, tonumber, tostring, type, pairs, pcall = math.floor, math.max, math.min, tonumber, tostring, type, pairs, pcall
 local lower, find, sub, match, gmatch, rep, fmt = string.lower, string.find, string.sub, string.match, string.gmatch, string.rep, string.format
 local tinsert, tremove, tconcat, GetTime, SendAddonMessage = table.insert, table.remove, table.concat, GetTime, SendAddonMessage
-local Wipe, SetText, RGBToHex, SetNoWrap = NS.Wipe, NS.SetText, NS.RGBToHex, NS.SetNoWrap
+local Wipe, SetText, RGBToHex, SetNoWrap, L = NS.Wipe, NS.SetText, NS.RGBToHex, NS.SetNoWrap, NS.L
 
 local LootPanel = CreateFrame("Frame", "AZS_MinUI_LootPanel", UIParent)
 NS.RegisterMovableBox("LootPanel", "Loot & Drops", LootPanel)
@@ -15,7 +15,7 @@ LootPanel.icon:SetTexture(NS.Media("point_plate"))
 LootPanel.icon:SetVertexColor(1.0, 0.85, 0.25, 1.0)
 LootPanel.header = NS.CreateFontText(LootPanel, 0, "LEFT")
 LootPanel.header:SetPoint("LEFT", LootPanel.icon, "RIGHT", 5, 0)
-LootPanel.header:SetText("|cffffea89LOOT & DROPS|r")
+LootPanel.header:SetText("|cffffea89" .. L["LOOT & DROPS"] .. "|r")
 
 local DropHistory, RecentDedup, SeenBagIds = {}, {}, {}
 local MAX_HISTORY, MAX_DROP_ROWS = 48, 5
@@ -659,7 +659,7 @@ function Mod.Update(ctx)
 	SetText(GoldPill.txt, fmt("|cffb0bccdG:|r |cffffd700%s|r", NS.FormatNumber(displayGold)))
 	SetText(LootPanel.countTxt, fmt("|cff94a3b8%d %s|r", matchedTotalQty, upgradesOnly and "upgrades" or (filterMode == "armor" and "armor" or "drops")))
 	if #Filtered == 0 then
-		SetText(EmptyHint, upgradesOnly and "|cff6e7c91Waiting for upgrade drops...|r" or "|cff6e7c91Waiting for 0.8.0 drops...|r")
+		SetText(EmptyHint, upgradesOnly and ("|cff6e7c91" .. L["Waiting for upgrade drops..."] .. "|r") or ("|cff6e7c91" .. L["Waiting for 0.8.0 drops..."] .. "|r"))
 		EmptyHint:Show()
 	else
 		EmptyHint:Hide()
@@ -674,7 +674,7 @@ end
 function Mod.ApplyTheme(th)
 	local C = NS.COLORS
 	LootPanel.icon:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1.0)
-	LootPanel.header:SetText(((th and th.hex and th.hex.title) or "|cffffea89") .. "LOOT & DROPS|r")
+	LootPanel.header:SetText(((th and th.hex and th.hex.title) or "|cffffea89") .. L["LOOT & DROPS"] .. "|r")
 	ChestPill.dot:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
 	GroundPill.dot:SetVertexColor(C.rarePurple[1], C.rarePurple[2], C.rarePurple[3], 1)
 	GoldPill.dot:SetVertexColor(C.title[1], C.title[2], C.title[3], 1)

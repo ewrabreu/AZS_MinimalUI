@@ -2,7 +2,7 @@ local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local floor, max, min, sin = math.floor, math.max, math.min, math.sin
 local tonumber, tostring, type, match, fmt = tonumber, tostring, type, string.match, string.format
-local COLORS, Clamp, SetText, FormatTime = NS.COLORS, NS.Clamp, NS.SetText, NS.FormatTime
+local COLORS, Clamp, SetText, FormatTime, L = NS.COLORS, NS.Clamp, NS.SetText, NS.FormatTime, NS.L
 
 local TEX_ELITE = "Interface\\Icons\\Ability_Warrior_Rampage"
 local TEX_LAIR  = "Interface\\Icons\\Spell_Shadow_Skull"
@@ -18,7 +18,7 @@ EliteFrame.icon:SetTexture(TEX_ELITE)
 EliteFrame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 EliteFrame.header = NS.CreateFontText(EliteFrame, 0, "LEFT")
 EliteFrame.header:SetPoint("LEFT", EliteFrame.icon, "RIGHT", 4, 0)
-EliteFrame.header:SetText("|cff3b9effELITE SPAWN|r")
+EliteFrame.header:SetText("|cff3b9eff" .. L["ELITE SPAWN"] .. "|r")
 EliteFrame.counts = NS.CreateFontText(EliteFrame, -2, "RIGHT")
 EliteFrame.counts:SetPoint("TOPRIGHT", EliteFrame, "TOPRIGHT", -14, -10)
 
@@ -86,7 +86,7 @@ function Mod.Update(ctx)
 		SetText(EliteFrame.counts, "|cff3b9eff2|r · |cff94a3b811|r")
 		MainRow.bar:SetValue(68)
 		MainRow.bar:SetStatusBarColor(COLORS.eliteBlue[1], COLORS.eliteBlue[2], COLORS.eliteBlue[3], 0.95)
-		SetText(MainRow.name, "|cffe2e8f0Next Elite Wave|r")
+		SetText(MainRow.name, "|cffe2e8f0" .. L["Next Elite Wave"] .. "|r")
 		SetText(MainRow.val, "|cffffea890:14|r")
 		local lr = LairRows[1]
 		if lr._icon ~= TEX_LAIR then lr._icon = TEX_LAIR; lr.icon:SetTexture(TEX_LAIR) end
@@ -131,7 +131,7 @@ function Mod.Update(ctx)
 	if ctx.inHub then
 		MainRow.bar:SetValue(0)
 		MainRow.bar:SetStatusBarColor(COLORS.eliteBlue[1], COLORS.eliteBlue[2], COLORS.eliteBlue[3], 0.95)
-		SetText(MainRow.name, "|cff8492a6Waiting for run...|r")
+		SetText(MainRow.name, "|cff8492a6" .. L["Waiting for run..."] .. "|r")
 		SetText(MainRow.val, "|cff6e7c91--|r")
 	else
 		local baseAt = lastSpawnAt
@@ -147,11 +147,11 @@ function Mod.Update(ctx)
 		if imminent then
 			local pulse = 0.65 + 0.35 * sin(ctx.now * 8.0)
 			MainRow.bar:SetStatusBarColor(COLORS.bossOrange[1], COLORS.bossOrange[2], COLORS.bossOrange[3], pulse)
-			SetText(MainRow.name, "|cffffd100Elite Incoming!|r")
+			SetText(MainRow.name, "|cffffd100" .. L["Elite Incoming!"] .. "|r")
 			SetText(MainRow.val, fmt("|cffff5555%.1fs|r", rem))
 		else
 			MainRow.bar:SetStatusBarColor(COLORS.eliteBlue[1], COLORS.eliteBlue[2], COLORS.eliteBlue[3], 0.95)
-			SetText(MainRow.name, spawnSamples > 0 and "|cffe2e8f0Next Elite Wave|r" or "|cffcbd5e1Next Elite|r")
+			SetText(MainRow.name, spawnSamples > 0 and ("|cffe2e8f0" .. L["Next Elite Wave"] .. "|r") or ("|cffcbd5e1" .. L["Next Elite"] .. "|r"))
 			SetText(MainRow.val, "|cffffea89" .. FormatTime(rem) .. "|r")
 		end
 	end
@@ -184,7 +184,7 @@ function Mod.Update(ctx)
 				row.bar:SetValue(100)
 				row.bar:SetStatusBarColor(COLORS.mobRed[1], COLORS.mobRed[2], COLORS.mobRed[3], 0.95)
 				SetText(row.name, "|cffff9999" .. (l.name and l.name ~= "" and l.name or "Guardian") .. "|r")
-				SetText(row.val, "|cffff4444AWAKE|r")
+				SetText(row.val, "|cffff4444" .. L["AWAKE"] .. "|r")
 				row:Show()
 			end
 		end
@@ -196,7 +196,7 @@ end
 
 function Mod.ApplyTheme(th)
 	local trk = COLORS.barTrack
-	EliteFrame.header:SetText(((th and th.hex and th.hex.accent) or "|cff3b9eff") .. "ELITE SPAWN|r")
+	EliteFrame.header:SetText(((th and th.hex and th.hex.accent) or "|cff3b9eff") .. L["ELITE SPAWN"] .. "|r")
 	if trk then MainRow.barBg:SetVertexColor(trk[1], trk[2], trk[3], trk[4] or 0.85) end
 	for i = 1, MAX_LAIR_ROWS do
 		if trk then LairRows[i].barBg:SetVertexColor(trk[1], trk[2], trk[3], trk[4] or 0.85) end

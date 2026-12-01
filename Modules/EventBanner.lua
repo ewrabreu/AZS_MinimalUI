@@ -1,7 +1,7 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local max, min, type, pcall, match, find, GetTime = math.max, math.min, type, pcall, string.match, string.find, GetTime
-local COLORS, SetText = NS.COLORS, NS.SetText
+local COLORS, SetText, L = NS.COLORS, NS.SetText, NS.L
 
 local BannerFrame = CreateFrame("Frame", "AZS_MinUI_EventBanner", UIParent)
 NS.RegisterMovableBox("EventBanner", "Event Banner", BannerFrame)
@@ -99,7 +99,7 @@ function Mod.Update(ctx)
 	if ctx.isEditing then
 		local st = KIND_STYLE.boss
 		Pill.icon:SetTexture(st.icon)
-		SetText(Pill.txt, st.hex .. "Boss Approaches! (Banner Preview)|r")
+		SetText(Pill.txt, st.hex .. L["Boss Approaches! (Banner Preview)"] .. "|r")
 		Pill:SetAlpha(1.0)
 		Pill:Show()
 		BannerFrame:Show()

@@ -1,7 +1,7 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local ceil, max, min, abs, sin, tonumber, type, gmatch, fmt = math.ceil, math.max, math.min, math.abs, math.sin, tonumber, type, string.gmatch, string.format
-local COLORS, SetText, FormatTime = NS.COLORS, NS.SetText, NS.FormatTime
+local COLORS, SetText, FormatTime, L = NS.COLORS, NS.SetText, NS.FormatTime, NS.L
 
 local AFFIX_META = {
 	Bolstering = { icon = "Interface\\Icons\\Spell_Nature_Strength",     desc = "A slain enemy empowers nearby enemies." },
@@ -23,7 +23,7 @@ NS.RegisterMovableBox("RunObjectives", "Affixes, Hexes & Bosses", Panel)
 
 Panel.header = NS.CreateFontText(Panel, 0, "LEFT")
 Panel.header:SetPoint("TOPLEFT", Panel, "TOPLEFT", 12, -10)
-Panel.header:SetText("|cffffea89OBJECTIVES|r")
+Panel.header:SetText("|cffffea89" .. L["OBJECTIVES"] .. "|r")
 Panel.sub = NS.CreateFontText(Panel, -2, "RIGHT")
 Panel.sub:SetPoint("TOPRIGHT", Panel, "TOPRIGHT", -12, -11)
 
@@ -232,7 +232,7 @@ function Mod.Update(ctx)
 end
 
 function Mod.ApplyTheme(th)
-	Panel.header:SetText(((th and th.hex and th.hex.title) or "|cffffea89") .. "OBJECTIVES|r")
+	Panel.header:SetText(((th and th.hex and th.hex.title) or "|cffffea89") .. L["OBJECTIVES"] .. "|r")
 end
 
 NS.Modules.RunObjectives = Mod

@@ -98,6 +98,7 @@ function NS.ApplyTheme(themeKey, skipHudUpdate)
 end
 
 function NS.GetFontPath()
+	if NS.ACTIVE_LANG == "zhCN" then return "Fonts\\ZCOOLKUAILE.TTF" end
 	local idx = (NS.DB and NS.DB.fontIndex) or 1
 	return (FONTS[idx] and FONTS[idx].path) or "Fonts\\FRIZQT__.TTF"
 end

@@ -10,8 +10,8 @@ HiddenParent._azsMinUI = true
 HiddenParent:Hide()
 
 local AZSUI_MODULE_MAP = {
-	SurvivorsBossBar = "BossBar", SurvivorsTargetDebuffs = "BossBar", TargetFrame = "BossBar",
-	ToTFrame = "BossBar", BossFrames = "BossBar", FocusFrame = "BossBar",
+	SurvivorsBossBar = "BossBar", SurvivorsTargetDebuffs = "TargetFrame", TargetFrame = "TargetFrame",
+	ToTFrame = "TargetFrame", BossFrames = "BossBar", FocusFrame = "TargetFrame",
 	PlayerFrame = "PlayerHUD", PlayerFrameAlternate = "PlayerHUD", PlayerCastBarFrame = "PlayerHUD",
 	PlayerClassPowerFrame = "PlayerHUD", PetFrame = "PlayerHUD", SurvivorsPower = "PlayerHUD",
 	ActionBars = "PlayerHUD", PetBar = "PlayerHUD", StanceBar = "PlayerHUD",
@@ -29,7 +29,8 @@ local AZSUI_MODULE_MAP = {
 local SplitCSV, SplitSet = NS.SplitCSV, NS.SplitSet
 local EXACT_AZSUI_GROUPS = {
 	PlayerHUD   = SplitCSV("UnitFramePlayer,UnitFramePlayerAlternate,UnitFramePlayerCastBar,UnitFramePlayerClassPower,UnitFramePet,SurvivorsPower,ActionBar1,ActionBar2,ActionBar3,ActionBar4,ActionBar5,ActionBar6,ActionBar7,ActionBar8,PetBar,StanceBar,VehicleExitButton,UnitFrameParty,UnitFrameRaid5,UnitFrameRaid25,UnitFrameRaid40,ArenaEnemyFrames"),
-	BossBar     = SplitCSV("SurvivorsBossBar,UnitFrameTarget,UnitFrameTargetTarget,UnitFrameFocus,UnitFrameBoss1,UnitFrameBoss2,UnitFrameBoss3,UnitFrameBoss4,UnitFrameBoss5"),
+	BossBar     = SplitCSV("SurvivorsBossBar,UnitFrameBoss1,UnitFrameBoss2,UnitFrameBoss3,UnitFrameBoss4,UnitFrameBoss5"),
+	TargetFrame = SplitCSV("UnitFrameTarget,UnitFrameTargetTarget,UnitFrameFocus"),
 	LootPanel   = { "SurvivorsResources" },
 	StoredBadge = { "SurvivorsReviveBar" },
 	TopBar      = SplitCSV("MinimapStatusButton,StatusTrackingBar,StatusTrackingBarBonusBar,TopCenterWidgets,BelowMinimapWidgets"),
@@ -41,7 +42,8 @@ end
 local BLIZZ_GROUPS = {
 	TopBar      = SplitCSV("ZoneTextFrame,SubZoneTextFrame"),
 	BossBar     = SplitCSV("Boss1TargetFrame,Boss2TargetFrame,Boss3TargetFrame,Boss4TargetFrame"),
-	PlayerHUD   = SplitCSV("MainMenuBar,MainMenuBarArtFrame,MainMenuExpBar,ReputationWatchBar,MainMenuMaxLevelBar0,MainMenuMaxLevelBar1,MainMenuMaxLevelBar2,MainMenuMaxLevelBar3,ExhaustionTick,MainMenuBarPerformanceBarFrame,BonusActionBarFrame,VehicleMenuBar,PossessBarFrame,VehicleSeatIndicator,MultiBarBottomLeft,MultiBarBottomRight,MultiBarRight,MultiBarLeft,ShapeshiftBarFrame,PetActionBarFrame,MainMenuBarBackpackButton,CharacterBag0Slot,CharacterBag1Slot,CharacterBag2Slot,CharacterBag3Slot,KeyRingButton,CharacterMicroButton,SpellbookMicroButton,TalentMicroButton,AchievementMicroButton,QuestLogMicroButton,SocialsMicroButton,PVPMicroButton,LFDMicroButton,MainMenuMicroButton,HelpMicroButton,PlayerFrame,PetFrame,TargetFrame,TargetFrameToT,FocusFrame,FocusFrameToT,ComboFrame,RuneFrame,TotemFrame,CastingBarFrame,PetCastingBarFrame,MirrorTimer1,MirrorTimer2,MirrorTimer3,WatchFrame,QuestWatchFrame,DurabilityFrame,PartyMemberFrame1,PartyMemberFrame2,PartyMemberFrame3,PartyMemberFrame4,BuffFrame,TemporaryEnchantFrame,ConsolidatedBuffs"),
+	TargetFrame = SplitCSV("TargetFrame,TargetFrameToT,FocusFrame,FocusFrameToT"),
+	PlayerHUD   = SplitCSV("MainMenuBar,MainMenuBarArtFrame,MainMenuExpBar,ReputationWatchBar,MainMenuMaxLevelBar0,MainMenuMaxLevelBar1,MainMenuMaxLevelBar2,MainMenuMaxLevelBar3,ExhaustionTick,MainMenuBarPerformanceBarFrame,BonusActionBarFrame,VehicleMenuBar,PossessBarFrame,VehicleSeatIndicator,MultiBarBottomLeft,MultiBarBottomRight,MultiBarRight,MultiBarLeft,ShapeshiftBarFrame,PetActionBarFrame,MainMenuBarBackpackButton,CharacterBag0Slot,CharacterBag1Slot,CharacterBag2Slot,CharacterBag3Slot,KeyRingButton,CharacterMicroButton,SpellbookMicroButton,TalentMicroButton,AchievementMicroButton,QuestLogMicroButton,SocialsMicroButton,PVPMicroButton,LFDMicroButton,MainMenuMicroButton,HelpMicroButton,PlayerFrame,PetFrame,ComboFrame,RuneFrame,TotemFrame,CastingBarFrame,PetCastingBarFrame,MirrorTimer1,MirrorTimer2,MirrorTimer3,WatchFrame,QuestWatchFrame,DurabilityFrame,PartyMemberFrame1,PartyMemberFrame2,PartyMemberFrame3,PartyMemberFrame4,BuffFrame,TemporaryEnchantFrame,ConsolidatedBuffs"),
 }
 
 local ALWAYS_SHOW_ON_RESTORE = SplitSet("PlayerFrame,MainMenuBar,MainMenuBarArtFrame,MainMenuExpBar,BuffFrame,MainMenuBarBackpackButton,CharacterMicroButton,SpellbookMicroButton,TalentMicroButton,AchievementMicroButton,QuestLogMicroButton,SocialsMicroButton,PVPMicroButton,LFDMicroButton,MainMenuMicroButton,HelpMicroButton")
@@ -104,6 +106,9 @@ local function ShouldKeepAZSPart(part, modKey)
 	if not NS.DB then return false end
 	if part == "clock" then
 		return WantsModOriginal("TopBar") or WantsModOriginal("RunObjectives")
+	end
+	if part == "flag" then
+		return NS.GetModuleMode("Minimap") ~= "off"
 	end
 	if part == "loot" and NS.DB.loot and NS.DB.loot.keepNativeLoot then return true end
 	return NS.GetModuleMode(modKey) == "original"
@@ -239,7 +244,8 @@ local function WrapMethod(modObj, field, modKey, hideFrame)
 end
 
 local function ClassifyUnitFrameMod(lowName)
-	if find(lowName, "boss", 1, true) or find(lowName, "target", 1, true) or find(lowName, "focus", 1, true) then return "BossBar"
+	if find(lowName, "target", 1, true) or find(lowName, "focus", 1, true) then return "TargetFrame"
+	elseif find(lowName, "boss", 1, true) then return "BossBar"
 	elseif find(lowName, "resource", 1, true) or find(lowName, "currency", 1, true) then return "LootPanel"
 	elseif find(lowName, "revive", 1, true) then return "StoredBadge"
 	elseif find(lowName, "status", 1, true) or find(lowName, "widget", 1, true) then return "TopBar" end
@@ -552,7 +558,55 @@ local function InstallNativeGuards()
 			end
 		end)
 	end
-	if hudFrame and spellBar and tracker and runStats and meterFrame and rwFrame then
+	local ttBar = _G.GameTooltipStatusBar
+	if ttBar and not ttBar._azsMinUIGuarded then
+		ttBar._azsMinUIGuarded = true
+		local hidingTTBar = false
+		local function IsMonsterTooltip()
+			local tt = _G.GameTooltip
+			if not (tt and tt.GetUnit) then return false, false end
+			local _, unit = tt:GetUnit()
+			if not unit then return false, false end
+			local isFriend = _G.UnitIsFriend and _G.UnitIsFriend("player", unit)
+			if isFriend then return false, false end
+			local owner = tt.GetOwner and tt:GetOwner()
+			local isWorldHover = (owner == UIParent) or (owner == WorldFrame) or (owner == nil)
+			return true, isWorldHover
+		end
+		local function HideMonsterTooltipBar(bar)
+			if hidingTTBar or not NS.DB then return end
+			local isMonster, isWorldHover = IsMonsterTooltip()
+			if not isMonster then
+				if bar.GetAlpha and bar:GetAlpha() == 0 then pcall(bar.SetAlpha, bar, 1) end
+				if bar.Text and bar.Text.GetAlpha and bar.Text:GetAlpha() == 0 then pcall(bar.Text.SetAlpha, bar.Text, 1) end
+				return
+			end
+			hidingTTBar = true
+			pcall(bar.SetAlpha, bar, 0)
+			pcall(bar.Hide, bar)
+			if bar.Text then
+				pcall(bar.Text.SetAlpha, bar.Text, 0)
+				pcall(bar.Text.Hide, bar.Text)
+			end
+			if isWorldHover and _G.GameTooltip and _G.GameTooltip:IsShown() then
+				pcall(_G.GameTooltip.Hide, _G.GameTooltip)
+			end
+			hidingTTBar = false
+		end
+		hooksecurefunc(ttBar, "Show", HideMonsterTooltipBar)
+		ttBar:HookScript("OnShow", HideMonsterTooltipBar)
+		ttBar:HookScript("OnValueChanged", HideMonsterTooltipBar)
+		if _G.GameTooltip and not _G.GameTooltip._azsMinUIUnitHook then
+			_G.GameTooltip._azsMinUIUnitHook = true
+			_G.GameTooltip:HookScript("OnTooltipSetUnit", function()
+				HideMonsterTooltipBar(ttBar)
+			end)
+			_G.GameTooltip:HookScript("OnShow", function()
+				HideMonsterTooltipBar(ttBar)
+			end)
+		end
+	end
+	if hudFrame and spellBar and tracker and runStats and meterFrame and rwFrame and ttBar then
 		nativeGuardsInstalled = true
 	end
 end

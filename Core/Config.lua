@@ -1,8 +1,8 @@
 local ADDON_NAME, NS = ...
 if type(NS) ~= "table" then _G.AZS_MinimalUI_NS = _G.AZS_MinimalUI_NS or {}; NS = _G.AZS_MinimalUI_NS end
 NS.ADDON_NAME     = ADDON_NAME or "AZS_MinimalUI"
-NS.VERSION        = "3.6.3"
-NS.LAYOUT_VERSION = 44
+NS.VERSION        = "3.7.0"
+NS.LAYOUT_VERSION = 45
 NS.AZS_MEDIA      = "Interface\\AddOns\\AzerothSurvivorsUI\\Assets\\"
 NS.OWN_MEDIA      = "Interface\\AddOns\\AZS_MinimalUI\\Assets\\"
 
@@ -159,6 +159,7 @@ NS.FONTS = {
 	{ name = "Arial Narrow (Clean)", path = "Fonts\\ARIALN.TTF"   },
 	{ name = "Morpheus (RPG)",       path = "Fonts\\MORPHEUS.TTF" },
 	{ name = "Skurri (Combat)",      path = "Fonts\\SKURRI.TTF"   },
+	{ name = "ZCOOL KuaiLe (中文)",   path = "Fonts\\ZCOOLKUAILE.TTF" },
 }
 
 local M3 = { "minimal", "original", "off" }
@@ -169,6 +170,7 @@ NS.MODULE_DEFS = {
 	{ key = "TopBar",          label = "Top Bar",                      desc = "Clock, zone, Rift, horde, kills, and gold",                             modes = M3, defaultMode = "minimal",  boxes = { "TopBar" },                    azsParts = { "clock", "localClock", "tally" } },
 	{ key = "EventBanner",     label = "Event Banner & Boss Horn",     desc = "Minimal alerts for bosses, rifts & events + boss horn audio",           modes = M3, defaultMode = "minimal",  boxes = { "EventBanner" },               azsParts = { "banners" } },
 	{ key = "BossBar",         label = "Boss Bars",                    desc = "Boss and Guardian health with debuffs and Enrage",                      modes = M3, defaultMode = "minimal",  boxes = { "BossBar" },                   azsParts = { "bosses" } },
+	{ key = "TargetFrame",     label = "Target Unit Frame",            desc = "Selected target HP, level, category, debuffs & cast bar",               modes = M3, defaultMode = "minimal",  boxes = { "TargetFrame" } },
 	{ key = "PlayerHUD",       label = "Center HUD (ARPG Bar)",        desc = "Party/Player HP, XP, class orb, 6 skills, 5 items, mount & passives",   modes = M3, defaultMode = "minimal",  boxes = { "PlayerHUD" },                 azsParts = { "build" } },
 	{ key = "ClassExtra",      label = "Class Extra (Darkness)",       desc = "Rogue Path of Darkness active button, cooldown & duration",             modes = M2, defaultMode = "minimal",  boxes = { "ClassExtra" } },
 	{ key = "SummonTracker",   label = "Pets, Summons & Totems",       desc = "Live counts and durations for active summons and totems",               modes = M2, defaultMode = "minimal",  boxes = { "SummonTracker" } },
@@ -181,9 +183,9 @@ NS.MODULE_DEFS = {
 	{ key = "EliteTimer",      label = "Elite Spawn Timer",            desc = "Tracks elite wave countdowns and Lair Guardian respawns",               modes = M2, defaultMode = "minimal",  boxes = { "EliteTimer" } },
 	{ key = "DamageFeed",      label = "Damage Numbers",               desc = "Minimal: side feed · Original: WoW floating combat text",               modes = M3, defaultMode = "minimal",  boxes = { "DamageNormal", "DamageCrit" } },
 	{ key = "Nameplates",      label = "Enemy Health (Nameplates)",    desc = "Minimal: ARPG bars + HP + 4 tiers (Normal/Elite/Lair/Objective)",     modes = M3, defaultMode = "minimal" },
-	{ key = "Compass",         label = "360° Compass",                 desc = "Radar for chests, lairs, portals, totems, and downed allies",           modes = M3, defaultMode = "minimal",  boxes = { "Compass" },                   azsParts = { "flag" } },
+	{ key = "Compass",         label = "360° Compass",                 desc = "Radar for chests, lairs, portals, totems, and downed allies",           modes = M2, defaultMode = "minimal",  boxes = { "Compass" } },
 	{ key = "WorldPins",       label = "3D World Crystals",            desc = "Floating ground markers over chests (normal/boss/cursed) & lairs",      modes = M2, defaultMode = "minimal" },
-	{ key = "Minimap",         label = "Minimap",                      desc = "WoW minimap framed with Minimal UI borders, Original, or Off",          modes = M3, defaultMode = "minimal",  boxes = { "Minimap" } },
+	{ key = "Minimap",         label = "Minimap",                      desc = "WoW minimap framed with Minimal UI borders, Original, or Off",          modes = M3, defaultMode = "minimal",  boxes = { "Minimap" },                   azsParts = { "flag" } },
 	{ key = "Chat",            label = "Chat Window",                  desc = "Show the native WoW chat or hide it for a clean screen",                modes = MO, defaultMode = "off" },
 }
 
@@ -203,6 +205,7 @@ NS.BOX_ORDER = {
 	{ key = "TopBar",          label = "Top Bar",                short = "TopBar"   },
 	{ key = "EventBanner",     label = "Event Banner",           short = "Banner"   },
 	{ key = "BossBar",         label = "Boss Bars",              short = "Boss"     },
+	{ key = "TargetFrame",     label = "Target Unit Frame",      short = "Target"   },
 	{ key = "PlayerHUD",       label = "Center HUD",             short = "HUD"      },
 	{ key = "ClassExtra",      label = "Class Extra (Darkness)", short = "Darkness" },
 	{ key = "SummonTracker",   label = "Pets & Totems",          short = "Summons"  },
@@ -220,7 +223,7 @@ NS.BOX_ORDER = {
 }
 
 NS.BORDERLESS_BOXES = {
-	BossBar = true, PlayerHUD = true, EventBanner = true, ClassExtra = true, SummonTracker = true,
+	BossBar = true, TargetFrame = true, PlayerHUD = true, EventBanner = true, ClassExtra = true, SummonTracker = true,
 	DamageNormal = true, DamageCrit = true, Compass = true,
 }
 
@@ -232,14 +235,16 @@ NS.DEFAULTS = {
 	layoutVersion = NS.LAYOUT_VERSION,
 	locked = true, showGrid = true, snapToGrid = true,
 	theme = "classic",
+	language = "auto",
 	fontIndex = 1, fontSize = 11, bgAlpha = 0.00, borderAlpha = 0.00,
 	hideMinimap = false, hideChat = true, showWorldPins = true, showSideDamage = true,
 	xpBarSpacing = 12,
 	meterTab = 1,
 	moduleModes = defaultModes,
 	banner  = { playHorn = true },
+	hud     = { cdStyle = "curtain", showCdNumbers = true, hideShortGCD = false },
 	loot    = { filterMode = "armor", minQuality = 0, equipOnly = false, upgradesOnly = false, hideWhenEmpty = false, keepNativeLoot = false },
-	minimap = { showZoneName = true },
+	minimap = { showZoneName = true, showElites = true },
 	plates  = { enabled = true, sizeMode = 2, showNormalNames = false, colorRarityNames = true },
 	compass = { enabled = true, radius = 152, onlyOffscreen = true, showChests = true, showLairs = true, showPortalsTotems = true, showDowned = true, showBosses = true },
 	hiddenBoxes = {},
@@ -247,6 +252,7 @@ NS.DEFAULTS = {
 		TopBar          = Box("TOP",         0,    -4,   0.95, 1160, 42,  0.00),
 		EventBanner     = Box("TOP",         0,    -156, 0.96, 440,  40,  0.00),
 		BossBar         = Box("TOP",         0,    -54,  0.88, 320,  100, 0.00),
+		TargetFrame     = Box("TOP",         0,    -116, 0.96, 240,  62,  0.00),
 		PlayerHUD       = Box("BOTTOM",      0,    14,   0.96, 544,  248, 0.00),
 		ClassExtra      = Box("BOTTOM",      298,  104,  0.96, 46,   46,  0.00),
 		SummonTracker   = Box("BOTTOM",      -298, 104,  0.96, 212,  36,  0.00),

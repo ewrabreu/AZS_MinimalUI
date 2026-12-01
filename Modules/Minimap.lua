@@ -1,10 +1,12 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
-local floor, pcall, type, tostring = math.floor, pcall, type, tostring
-local COLORS, SetText = NS.COLORS, NS.SetText
+local abs, floor, pcall, tonumber, type, tostring = math.abs, math.floor, pcall, tonumber, type, tostring
+local COLORS, SetText, Wipe, L = NS.COLORS, NS.SetText, NS.Wipe, NS.L
 
 local SQUARE_MASK = "Interface\\BUTTONS\\WHITE8X8"
 local ROUND_MASK  = "Textures\\MinimapMask"
+local TEX_DIAMOND = NS.OwnMedia("pin_diamond")
+local MAX_ELITE_PINS = 24
 
 local BLIZZ_CLUTTER = {
 	"MinimapBackdrop", "MinimapBorder", "MinimapBorderTop",
@@ -31,6 +33,115 @@ NS.SetNoWrap(ZoneBar.txt, 14)
 
 local origState, wheelHooked, appliedMode
 local lastInnerW, lastInnerH = 0, 0
+local ElitePins, LairNames = {}, {}
+
+local function OnElitePinEnter(self)
+	if GameTooltip and self._name then
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		GameTooltip:SetText(self._name, 0.80, 0.50, 1.00)
+		GameTooltip:AddLine(L["Elite"], 0.72, 0.78, 0.88)
+		GameTooltip:Show()
+	end
+end
+local function OnElitePinLeave() if GameTooltip then GameTooltip:Hide() end end
+
+local function GetElitePin(idx)
+	local p = ElitePins[idx]
+	if p then return p end
+	local mm = _G.Minimap
+	if not mm then return nil end
+	p = CreateFrame("Frame", nil, mm)
+	p:SetSize(12, 12)
+	p:SetFrameLevel(mm:GetFrameLevel() + 5)
+	p:EnableMouse(true)
+	p:SetScript("OnEnter", OnElitePinEnter)
+	p:SetScript("OnLeave", OnElitePinLeave)
+	p.bg = p:CreateTexture(nil, "BACKGROUND")
+	p.bg:SetSize(12, 12)
+	p.bg:SetPoint("CENTER", p, "CENTER", 0, 0)
+	p.bg:SetTexture(TEX_DIAMOND)
+	p.bg:SetVertexColor(0.04, 0.02, 0.08, 0.92)
+	p.dot = p:CreateTexture(nil, "ARTWORK")
+	p.dot:SetSize(8, 8)
+	p.dot:SetPoint("CENTER", p, "CENTER", 0, 0)
+	p.dot:SetTexture(TEX_DIAMOND)
+	p.dot:SetVertexColor(0.78, 0.36, 1.00, 1.0)
+	p:Hide()
+	ElitePins[idx] = p
+	return p
+end
+
+local function HideElitePins(fromIdx)
+	for i = fromIdx or 1, #ElitePins do
+		if ElitePins[i]:IsShown() then ElitePins[i]:Hide() end
+	end
+end
+
+local function UpdateEliteMarkers(ctx, isSquare)
+	local cfg = (NS.DB and NS.DB.minimap) or NS.DEFAULTS.minimap
+	local mm = _G.Minimap
+	if not (mm and mm:IsShown() and cfg and cfg.showElites ~= false and not ctx.inHub) then
+		HideElitePins(1)
+		return
+	end
+	if type(_G.AZS_MinimapView) ~= "function" or type(_G.AZS_UnitWorldPosition) ~= "function" or type(_G.AZS_WorldUnits) ~= "function" then
+		HideElitePins(1)
+		return
+	end
+	local okV, view = pcall(_G.AZS_MinimapView)
+	if not (okV and type(view) == "table" and view.perYard and view.radius) then
+		HideElitePins(1)
+		return
+	end
+	local okP, px, py = pcall(_G.AZS_UnitWorldPosition, "player")
+	if not (okP and px and py) then
+		HideElitePins(1)
+		return
+	end
+	local okU, units = pcall(_G.AZS_WorldUnits, 1)
+	if not (okU and type(units) == "table") then
+		HideElitePins(1)
+		return
+	end
+
+	Wipe(LairNames)
+	if type(_G.AZS_LAIRS) == "table" then
+		for i = 1, #_G.AZS_LAIRS do
+			local l = _G.AZS_LAIRS[i]
+			if l and l.state ~= "empty" and l.name then LairNames[l.name] = true end
+		end
+	end
+
+	local shown = 0
+	local limit = view.radius - 7
+	local limit2 = limit * limit
+	local perYard, vCos, vSin = view.perYard, view.cos or 1, view.sin or 0
+	for i = 1, #units do
+		if shown >= MAX_ELITE_PINS then break end
+		local u = units[i]
+		if u and u.alive and not u.player and u.x and u.y then
+			local r = tonumber(u.rank) or 0
+			if r >= 1 and r < 3 and (not u.name or not LairNames[u.name]) then
+				local rx = -(u.y - py) * perYard
+				local ry = (u.x - px) * perYard
+				local sx = rx * vCos - ry * vSin
+				local sy = rx * vSin + ry * vCos
+				local inside = isSquare and (abs(sx) <= limit and abs(sy) <= limit) or ((sx * sx + sy * sy) <= limit2)
+				if inside then
+					shown = shown + 1
+					local pin = GetElitePin(shown)
+					if pin then
+						pin._name = u.name or "Elite"
+						pin:ClearAllPoints()
+						pin:SetPoint("CENTER", mm, "CENTER", sx, sy)
+						pin:Show()
+					end
+				end
+			end
+		end
+	end
+	HideElitePins(shown + 1)
+end
 
 local function CaptureOriginalMinimap()
 	local mm = _G.Minimap
@@ -185,16 +296,19 @@ function Mod.Update(ctx)
 		elseif ZoneBar:IsShown() then
 			ZoneBar:Hide()
 		end
+		UpdateEliteMarkers(ctx, true)
 	elseif mode == "original" then
 		if appliedMode ~= "original" then
 			appliedMode = "original"
 			RestoreOriginalMinimap()
 		end
+		UpdateEliteMarkers(ctx, false)
 	else
 		if appliedMode ~= "off" then
 			appliedMode = "off"
 			HideAllMinimap()
 		end
+		HideElitePins(1)
 	end
 end
 

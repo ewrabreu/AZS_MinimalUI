@@ -4,8 +4,8 @@ local max, min, tonumber, tostring, type, pairs, next, pcall = math.max, math.mi
 local find, sub, fmt, tsort, GetTime = string.find, string.sub, string.format, table.sort, GetTime
 local UnitExists, UnitGUID, UnitName, UnitClass, GetNumPartyMembers, SendAddonMessage =
 	UnitExists, UnitGUID, UnitName, UnitClass, GetNumPartyMembers, SendAddonMessage
-local COLORS, Clamp, Wipe, SetText, GetSpellIcon, ResolveIcon, FormatNumber, GetClassRGB, RGBToHex =
-	NS.COLORS, NS.Clamp, NS.Wipe, NS.SetText, NS.GetSpellIcon, NS.ResolveIcon, NS.FormatNumber, NS.GetClassRGB, NS.RGBToHex
+local COLORS, Clamp, Wipe, SetText, GetSpellIcon, ResolveIcon, FormatNumber, GetClassRGB, RGBToHex, L =
+	NS.COLORS, NS.Clamp, NS.Wipe, NS.SetText, NS.GetSpellIcon, NS.ResolveIcon, NS.FormatNumber, NS.GetClassRGB, NS.RGBToHex, NS.L
 
 local TEX_CLASSES = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
 
@@ -18,7 +18,7 @@ MeterPanel.roleIcon:SetPoint("TOPLEFT", MeterPanel, "TOPLEFT", 14, -10)
 MeterPanel.roleIcon:SetTexture(NS.Media("grouprole-icons-dps"))
 MeterPanel.header = NS.CreateFontText(MeterPanel, 0, "LEFT")
 MeterPanel.header:SetPoint("LEFT", MeterPanel.roleIcon, "RIGHT", 4, 0)
-MeterPanel.header:SetText("|cffffea89DAMAGE|r")
+MeterPanel.header:SetText("|cffffea89" .. L["DAMAGE"] .. "|r")
 
 local DamageByGuid, NameByGuid, ClassByGuid, PetToOwnerGuid, RosterGuids = {}, {}, {}, {}, {}
 local combatStartTime, lastRunClock = nil, 0
@@ -94,7 +94,7 @@ for i = 1, #TAB_DEFS do
 	b.line:Hide()
 	b.txt = NS.CreateFontText(b, -2, "CENTER")
 	b.txt:SetPoint("CENTER", 0, 1)
-	b.txt:SetText(def.label)
+	b.txt:SetText(L[def.label])
 	local idx = i
 	b:SetScript("OnClick", function()
 		NS.PlayUISound("UChatScrollButton")
@@ -568,9 +568,17 @@ function Mod.Update(ctx)
 	end
 end
 
+function Mod.ApplyLocale()
+	for i = 1, #TabButtons do
+		if TabButtons[i] and TabButtons[i].txt and TAB_DEFS[i] then
+			TabButtons[i].txt:SetText(L[TAB_DEFS[i].label])
+		end
+	end
+end
+
 function Mod.ApplyTheme(th)
 	if th and th.hex then
-		MeterPanel.header:SetText((th.hex.title or "|cffffea89") .. "DAMAGE|r")
+		MeterPanel.header:SetText((th.hex.title or "|cffffea89") .. L["DAMAGE"] .. "|r")
 		TAB_DEFS[1].headerCol = th.hex.title  or TAB_DEFS[1].headerCol
 		TAB_DEFS[2].headerCol = th.hex.elite  or TAB_DEFS[2].headerCol
 		TAB_DEFS[3].headerCol = th.hex.accent or TAB_DEFS[3].headerCol
@@ -581,6 +589,7 @@ function Mod.ApplyTheme(th)
 	for i = 1, NUM_METER_ROWS do
 		if trk then MeterRows[i].barBg:SetVertexColor(trk[1], trk[2], trk[3], trk[4] or 0.85) end
 	end
+	Mod.ApplyLocale()
 	PaintTabs()
 end
 

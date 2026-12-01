@@ -1,7 +1,7 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local floor, max, min, tonumber, fmt = math.floor, math.max, math.min, tonumber, string.format
-local COLORS, Clamp, SetText = NS.COLORS, NS.Clamp, NS.SetText
+local COLORS, Clamp, SetText, L = NS.COLORS, NS.Clamp, NS.SetText, NS.L
 
 local StatsPanel = CreateFrame("Frame", "AZS_MinUI_StatsPanel", UIParent)
 NS.RegisterMovableBox("StatsPanel", "Stats & Caps", StatsPanel)
@@ -13,7 +13,7 @@ StatsPanel.combatIcon:SetTexture(NS.Media("icon-combat"))
 StatsPanel.combatIcon:SetVertexColor(COLORS.ui[1], COLORS.ui[2], COLORS.ui[3], 0.9)
 StatsPanel.header = NS.CreateFontText(StatsPanel, 0, "LEFT")
 StatsPanel.header:SetPoint("LEFT", StatsPanel.combatIcon, "RIGHT", 4, 0)
-StatsPanel.header:SetText("|cffffea89STATS|r")
+StatsPanel.header:SetText("|cffffea89" .. L["STATS"] .. "|r")
 
 local STAT_LABELS = {
 	"Survivability", "All Damage", "Cooldown (CDR)", "Crit Chance", "Crit Multi",
@@ -41,7 +41,7 @@ for i = 1, #STAT_LABELS do
 	row.lbl:SetPoint("RIGHT", row.val, "LEFT", -4, 0)
 	NS.SetNoWrap(row.lbl, 14)
 	local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or "|cffcccccc"
-	row.lbl:SetText(lblCol .. STAT_LABELS[i] .. "|r")
+	row.lbl:SetText(lblCol .. L[STAT_LABELS[i]] .. "|r")
 	StatVals[i] = row.val
 	StatRows[i] = row
 end
@@ -52,22 +52,22 @@ GoldRow:EnableMouse(true)
 GoldRow:SetScript("OnEnter", function(self)
 	if not GameTooltip then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText("Run Gold Breakdown", 1, 0.92, 0.55)
+	GameTooltip:SetText(L["Run Gold Breakdown"], 1, 0.92, 0.55)
 	local gpm = (lastRunClock >= 10) and floor((lastAcctGold / lastRunClock) * 60 + 0.5) or 0
-	GameTooltip:AddDoubleLine("Account Gold Earned:", fmt("%d", lastAcctGold), 1, 0.85, 0.25, 1, 0.92, 0.45)
+	GameTooltip:AddDoubleLine(L["Account Gold Earned:"], fmt("%d", lastAcctGold), 1, 0.85, 0.25, 1, 0.92, 0.45)
 	if gpm > 0 then
-		GameTooltip:AddDoubleLine("Account Gold / min:", fmt("%d/m", gpm), 0.75, 0.80, 0.88, 0.45, 1, 0.65)
+		GameTooltip:AddDoubleLine(L["Account Gold / min:"], fmt("%d/m", gpm), 0.75, 0.80, 0.88, 0.45, 1, 0.65)
 	end
-	GameTooltip:AddDoubleLine("Run Gold (Chests/Reroll):", fmt("%d", lastRunGold), 0.75, 0.80, 0.88, 1, 1, 1)
+	GameTooltip:AddDoubleLine(L["Run Gold (Chests/Reroll):"], fmt("%d", lastRunGold), 0.75, 0.80, 0.88, 1, 1, 1)
 	if lastCacheCost > 0 then
-		GameTooltip:AddDoubleLine("Next Cache Cost:", fmt("%d", lastCacheCost), 0.75, 0.80, 0.88, 0.85, 0.85, 0.85)
+		GameTooltip:AddDoubleLine(L["Next Cache Cost:"], fmt("%d", lastCacheCost), 0.75, 0.80, 0.88, 0.85, 0.85, 0.85)
 	end
 	GameTooltip:Show()
 end)
 GoldRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
 local function FormatCapStat(val, cap)
-	return (val >= cap and cap > 0) and fmt("|cffffd100%d%% MAX|r", val) or fmt("|cffffffff%d%%|r|cff888888/%d%%|r", val, cap)
+	return (val >= cap and cap > 0) and fmt("|cffffd100%d%% %s|r", val, L["MAX"]) or fmt("|cffffffff%d%%|r|cff888888/%d%%|r", val, cap)
 end
 
 local function FormatGoldAmt(n)
@@ -124,10 +124,21 @@ function Mod.Update(ctx)
 	end
 end
 
+function Mod.ApplyLocale()
+	for i = 1, #STAT_LABELS do
+		local row = StatRows[i]
+		if row and row.lbl then
+			local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or "|cffcccccc"
+			row.lbl:SetText(lblCol .. L[STAT_LABELS[i]] .. "|r")
+		end
+	end
+end
+
 function Mod.ApplyTheme(th)
 	local titleHex = (th and th.hex and th.hex.title) or "|cffffea89"
 	StatsPanel.combatIcon:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
-	StatsPanel.header:SetText(titleHex .. "STATS|r")
+	StatsPanel.header:SetText(titleHex .. L["STATS"] .. "|r")
+	Mod.ApplyLocale()
 	for i = 1, #StatRows do
 		local row = StatRows[i]
 		if i == GOLD_ROW then row.bullet:SetVertexColor(COLORS.title[1], COLORS.title[2], COLORS.title[3], 0.95)

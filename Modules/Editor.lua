@@ -2,7 +2,7 @@ local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local floor, max, min, fmt, upper = math.floor, math.max, math.min, string.format, string.upper
 local pairs, type = pairs, type
-local Clamp, ApplyFlat = NS.Clamp, NS.ApplyFlatBackdrop
+local Clamp, ApplyFlat, L = NS.Clamp, NS.ApplyFlatBackdrop, NS.L
 local FONTS, BOX_ORDER = NS.FONTS, NS.BOX_ORDER
 
 local THEME = {
@@ -200,8 +200,8 @@ local NAV_PAGES = {
 	  subtitle = "Track 0.8.0 Stars, Sets, Upgrades, ground sacks, opened chests, and run gold.", icon = NS.Media("point_plate") },
 	{ id = 6, label = "Compass & Map", title = "Minimap, 360° Compass & World Crystals",
 	  subtitle = "Configure the styled WoW minimap, 360° compass, and tracking filters.", icon = NS.Media("group-finder-eye-green") },
-	{ id = 7, section = "SYSTEM", label = "Themes & Fonts", title = "Color Themes, Fonts & General",
-	  subtitle = "Switch expansion color themes live (Classic, TBC, WotLK, Cataclysm), fonts & resets.", icon = NS.Media("point_crystal") },
+	{ id = 7, section = "SYSTEM", label = "Themes & Fonts", title = "Language, Color Themes & Fonts",
+	  subtitle = "Switch language (EN / PT-BR / 中文), expansion themes, fonts & resets.", icon = NS.Media("point_crystal") },
 }
 
 EnsureEditorBuilt = function()
@@ -256,10 +256,10 @@ EnsureEditorBuilt = function()
 	EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
 		if NS.DB.locked then
 			hdrLock:SetBackdropColor(0.05, 0.20, 0.16, 0.94); SetFlatBorder(hdrLock, 0.12, 0.80, 0.62, 0.90)
-			hdrLock.txt:SetText("|cff44ffaaUnlock & Move UI|r")
+			hdrLock.txt:SetText("|cff44ffaa" .. L["Unlock & Move UI"] .. "|r")
 		else
 			hdrLock:SetBackdropColor(0.32, 0.20, 0.04, 0.96); SetFlatBorder(hdrLock, 1.00, 0.78, 0.20, 1.00)
-			hdrLock.txt:SetText("|cffffd84dEditing · Lock UI|r")
+			hdrLock.txt:SetText("|cffffd84d" .. L["Editing · Lock UI"] .. "|r")
 		end
 	end
 
@@ -349,11 +349,12 @@ EnsureEditorBuilt = function()
 	SelectEditorPage = function(pageId)
 		EditorUI.activePage = pageId
 		local def = NAV_PAGES[pageId] or NAV_PAGES[1]
-		bannerTitle:SetText("|cffffffff" .. def.title .. "|r")
-		bannerSub:SetText("|cff8f9bad" .. def.subtitle .. "|r")
+		bannerTitle:SetText("|cffffffff" .. L[def.title] .. "|r")
+		bannerSub:SetText("|cff8f9bad" .. L[def.subtitle] .. "|r")
 		for i = 1, #EditorUI.navButtons do
 			local nb, isSel = EditorUI.navButtons[i], (i == pageId)
 			nb._isActive = isSel
+			nb.txt:SetText(L[NAV_PAGES[i].label])
 			if isSel then
 				EditorUI.pageWrappers[i]:Show()
 				nb:SetBackdropColor(THEME.activeBg[1], THEME.activeBg[2], THEME.activeBg[3], THEME.activeBg[4]); SetFlatBorder(nb, THEME.activeBorder[1], THEME.activeBorder[2], THEME.activeBorder[3], 0.85)
@@ -375,7 +376,9 @@ EnsureEditorBuilt = function()
 			if i > 1 then curY = curY - 7 end
 			local secLbl = NS.CreateFontText(Sidebar, -3, "LEFT")
 			secLbl:SetPoint("TOPLEFT", Sidebar, "TOPLEFT", 14, curY)
-			secLbl:SetText("|cff607086" .. def.section .. "|r")
+			local secKey = def.section
+			secLbl:SetText("|cff607086" .. L[secKey] .. "|r")
+			EditorUI.refreshables[#EditorUI.refreshables + 1] = function() secLbl:SetText("|cff607086" .. L[secKey] .. "|r") end
 			curY = curY - 14
 		end
 		local btn = CreateFrame("Button", nil, Sidebar)
@@ -385,7 +388,7 @@ EnsureEditorBuilt = function()
 		btn.accent:SetTexture(blank); btn.accent:SetVertexColor(THEME.teal[1], THEME.teal[2], THEME.teal[3], 1); btn.accent:SetWidth(3)
 		btn.accent:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1); btn.accent:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1, 1); btn.accent:Hide()
 		btn.icon = btn:CreateTexture(nil, "ARTWORK"); btn.icon:SetSize(14, 14); btn.icon:SetPoint("LEFT", btn, "LEFT", 11, 0); btn.icon:SetTexture(def.icon)
-		btn.txt = NS.CreateFontText(btn, -1, "LEFT"); btn.txt:SetPoint("LEFT", btn.icon, "RIGHT", 8, 0); btn.txt:SetText(def.label)
+		btn.txt = NS.CreateFontText(btn, -1, "LEFT"); btn.txt:SetPoint("LEFT", btn.icon, "RIGHT", 8, 0); btn.txt:SetText(L[def.label])
 		if def.badgeFn then
 			btn.badge = NS.CreateFontText(btn, -3, "RIGHT"); btn.badge:SetPoint("RIGHT", btn, "RIGHT", -9, 0)
 			local fn = def.badgeFn
@@ -400,17 +403,18 @@ EnsureEditorBuilt = function()
 	ApplyCardPanel(sideFoot, { 0.045, 0.058, 0.090, 0.90 }, { 0.15, 0.19, 0.27, 0.70 })
 	local footStatus = NS.CreateFontText(sideFoot, -2, "LEFT"); footStatus:SetPoint("TOPLEFT", sideFoot, "TOPLEFT", 9, -9)
 	local footHint = NS.CreateFontText(sideFoot, -3, "LEFT"); footHint:SetPoint("BOTTOMLEFT", sideFoot, "BOTTOMLEFT", 9, 8)
-	footHint:SetText("|cff708096/minui · ESC closes\nRight-click box to focus|r")
+	footHint:SetText("|cff708096" .. L["/minui · ESC closes\nRight-click box to focus"] .. "|r")
 	EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
-		footStatus:SetText(NS.DB.locked and "|cff44ffaa●|r |cffe2e8f0Play Mode (Locked)|r" or "|cffffd100●|r |cffffea89Edit Mode Active|r")
+		footStatus:SetText(NS.DB.locked and ("|cff44ffaa●|r |cffe2e8f0" .. L["Play Mode (Locked)"] .. "|r") or ("|cffffd100●|r |cffffea89" .. L["Edit Mode Active"] .. "|r"))
+		footHint:SetText("|cff708096" .. L["/minui · ESC closes\nRight-click box to focus"] .. "|r")
 	end
 
 	local function AddSectionLabel(parent, x, y, text)
 		local lbl = NS.CreateFontText(parent, -2, "LEFT")
 		lbl:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-		lbl._rawText = upper(text)
+		lbl._locKey = text
 		local th = NS.GetTheme and NS.GetTheme()
-		lbl:SetText(((th and th.hex and th.hex.accent) or "|cff76e8d6") .. lbl._rawText .. "|r")
+		lbl:SetText(((th and th.hex and th.hex.accent) or "|cff76e8d6") .. (NS.ACTIVE_LANG == "enUS" and upper(L[text]) or L[text]) .. "|r")
 		EditorUI.sectionLabels[#EditorUI.sectionLabels + 1] = lbl
 		return lbl
 	end
@@ -439,11 +443,12 @@ EnsureEditorBuilt = function()
 		row:SetSize(w, 30); row:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 		ApplyCardPanel(row); row._restBorder = { THEME.cardBorder[1], THEME.cardBorder[2], THEME.cardBorder[3], THEME.cardBorder[4] }; AttachHoverTint(row)
 		local lbl = NS.CreateFontText(row, -1, "LEFT"); lbl:SetPoint("LEFT", row, "LEFT", 11, 0); lbl:SetPoint("RIGHT", row, "RIGHT", -64, 0)
-		lbl:SetText("|cffe8edf5" .. label .. "|r")
+		lbl:SetText("|cffe8edf5" .. L[label] .. "|r")
 		local track = CreateFrame("Frame", nil, row); track:SetSize(46, 17); track:SetPoint("RIGHT", row, "RIGHT", -9, 0); ApplyCardPanel(track)
 		local knob = track:CreateTexture(nil, "OVERLAY"); knob:SetSize(13, 13); knob:SetTexture(blank)
 		local stateTxt = NS.CreateFontText(track, -3, "CENTER")
 		EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
+			lbl:SetText("|cffe8edf5" .. L[label] .. "|r")
 			local on = getFn() and true or false
 			knob:ClearAllPoints(); stateTxt:ClearAllPoints()
 			if on then
@@ -534,7 +539,7 @@ EnsureEditorBuilt = function()
 	local function AddChoiceRow(parent, x, y, w, label, options, getValFn, setValFn)
 		local card = CreateFrame("Frame", nil, parent)
 		card:SetSize(w, 32); card:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y); ApplyCardPanel(card)
-		local lbl = NS.CreateFontText(card, -1, "LEFT"); lbl:SetPoint("LEFT", card, "LEFT", 11, 0); lbl:SetText("|cffe8edf5" .. label .. "|r")
+		local lbl = NS.CreateFontText(card, -1, "LEFT"); lbl:SetPoint("LEFT", card, "LEFT", 11, 0); lbl:SetText("|cffe8edf5" .. L[label] .. "|r")
 		local count = #options
 		local btnW = floor((min(246, w * 0.56) - (count - 1) * 4) / count)
 		local btns = {}
@@ -543,14 +548,16 @@ EnsureEditorBuilt = function()
 			local b = CreateFrame("Button", nil, card)
 			b:SetSize(btnW, 22); b:SetPoint("RIGHT", card, "RIGHT", -7 - (count - i) * (btnW + 4), 0)
 			ApplyCardPanel(b); AttachHoverTint(b)
-			b.txt = NS.CreateFontText(b, -2, "CENTER"); b.txt:SetPoint("CENTER", 0, 0); b.txt:SetText(opt.label)
+			b.txt = NS.CreateFontText(b, -2, "CENTER"); b.txt:SetPoint("CENTER", 0, 0); b.txt:SetText(L[opt.label])
 			b:SetScript("OnClick", function() NS.PlayUISound("UChatScrollButton"); setValFn(opt.value); RefreshEditorControls() end)
-			btns[i] = { btn = b, value = opt.value }
+			btns[i] = { btn = b, value = opt.value, label = opt.label }
 		end
 		EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
+			lbl:SetText("|cffe8edf5" .. L[label] .. "|r")
 			local cur = getValFn()
 			for i = 1, count do
 				local b, isSel = btns[i].btn, (btns[i].value == cur)
+				b.txt:SetText(L[btns[i].label])
 				b._isActive = isSel
 				if isSel then
 					b:SetBackdropColor(0.06, 0.24, 0.22, 0.96); SetFlatBorder(b, 0.00, 0.90, 0.76, 1.0); b.txt:SetTextColor(0.95, 1, 0.98, 1)
@@ -573,9 +580,9 @@ EnsureEditorBuilt = function()
 		bar:SetTexture(blank); bar:SetWidth(3); bar:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1); bar:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 1, 1)
 		local title = NS.CreateFontText(card, compact and -1 or 0, "LEFT")
 		if compact then
-			title:SetPoint("LEFT", card, "LEFT", 12, 0); title:SetText("|cffffffffMode: " .. modDef.label .. "|r")
+			title:SetPoint("LEFT", card, "LEFT", 12, 0); title:SetText("|cffffffff" .. fmt(L["Mode: %s"], L[modDef.label]) .. "|r")
 		else
-			title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -7); title:SetText("|cffffffff" .. modDef.label .. "|r")
+			title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -7); title:SetText("|cffffffff" .. L[modDef.label] .. "|r")
 			local sub = NS.CreateFontText(card, -3, "LEFT")
 			sub:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 7); sub:SetPoint("RIGHT", card, "RIGHT", -228, 0); sub:SetText("|cff8492a6" .. modDef.desc .. "|r")
 		end
@@ -588,21 +595,25 @@ EnsureEditorBuilt = function()
 			b:SetSize(bw, 22); b:SetPoint("RIGHT", card, "RIGHT", rightOff, 0)
 			ApplyCardPanel(b); AttachHoverTint(b)
 			b.txt = NS.CreateFontText(b, -2, "CENTER"); b.txt:SetPoint("CENTER", 0, 0)
-			b.txt:SetText((count == 2 and mKey == "off") and "Disabled" or meta.label)
+			local btnLblKey = (count == 2 and mKey == "off") and "Disabled" or meta.label
+			b.txt:SetText(L[btnLblKey])
 			b:SetScript("OnClick", function()
 				NS.PlayUISound(mKey == "off" and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
 				NS.SetModuleMode(modDef.key, mKey)
 			end)
-			btns[i] = { btn = b, mode = mKey, meta = meta }
+			btns[i] = { btn = b, mode = mKey, meta = meta, lblKey = btnLblKey }
 			rightOff = rightOff - (bw + 4)
 		end
 		EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
+			if compact then title:SetText("|cffffffff" .. fmt(L["Mode: %s"], L[modDef.label]) .. "|r")
+			else title:SetText("|cffffffff" .. L[modDef.label] .. "|r") end
 			local cur = NS.GetModuleMode(modDef.key)
 			local cm = MODE_META[cur] or MODE_META.minimal
 			bar:SetVertexColor(cm.barCol[1], cm.barCol[2], cm.barCol[3], 0.95)
 			for i = 1, count do
 				local item = btns[i]
 				local b, isSel = item.btn, (item.mode == cur)
+				b.txt:SetText(L[item.lblKey])
 				b._isActive = isSel
 				if isSel then
 					local m = item.meta
@@ -627,9 +638,9 @@ EnsureEditorBuilt = function()
 
 	do
 		local wrap, P = CreateScrollablePage(66 + #NS.MODULE_DEFS * 50 + 12)
-		AddActionBtn(P, 0,   0, 162, 30, "|cff00ffccAll Minimal|r",  function() NS.ApplyModulePreset("minimal") end,  "teal")
-		AddActionBtn(P, 168, 0, 162, 30, "|cffffcc44All Original|r", function() NS.ApplyModulePreset("original") end, "gold")
-		AddActionBtn(P, 336, 0, 162, 30, "|cffff6b6bDisable All|r",  function() NS.ApplyModulePreset("off") end,      "red")
+		AddActionBtn(P, 0,   0, 162, 30, function() return "|cff00ffcc" .. L["All Minimal"] .. "|r" end,  function() NS.ApplyModulePreset("minimal") end,  "teal")
+		AddActionBtn(P, 168, 0, 162, 30, function() return "|cffffcc44" .. L["All Original"] .. "|r" end, function() NS.ApplyModulePreset("original") end, "gold")
+		AddActionBtn(P, 336, 0, 162, 30, function() return "|cffff6b6b" .. L["Disable All"] .. "|r" end,  function() NS.ApplyModulePreset("off") end,      "red")
 		local legend = NS.CreateFontText(P, -3, "LEFT"); legend:SetPoint("TOPLEFT", P, "TOPLEFT", 2, -38)
 		legend:SetText("|cff00ffcc● Minimal|r enables our UI and hides original    |cffffcc44● Original|r restores game UI    |cffff5555● Both OFF|r disables both")
 		for i = 1, #NS.MODULE_DEFS do AddModuleModeCard(P, 0, -58 - (i - 1) * 50, 498, NS.MODULE_DEFS[i], false) end
@@ -808,8 +819,8 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddActionBtn(P, 0, -418, 245, 28, "|cffffcc55Reset All Positions|r", function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
-		AddActionBtn(P, 253, -418, 245, 28, "|cffff6b6bReset Entire UI (Default)|r", ResetEntireUI, "red")
+		AddActionBtn(P, 0, -418, 245, 28, function() return "|cffffcc55" .. L["Reset All Positions"] .. "|r" end, function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
+		AddActionBtn(P, 253, -418, 245, 28, function() return "|cffff6b6b" .. L["Reset Entire UI (Default)"] .. "|r" end, ResetEntireUI, "red")
 		local tip = NS.CreateFontText(P, -3, "CENTER"); tip:SetPoint("TOP", P, "TOP", 0, -454)
 		tip:SetText("|cff8492a6Tip: While unlocked, pull the |cffffea89↘|r corner or |cffffea89Scroll|r over any box to resize!|r")
 		EditorUI.pageWrappers[2] = wrap
@@ -836,23 +847,29 @@ EnsureEditorBuilt = function()
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(430)
+		local wrap, P = CreateScrollablePage(540)
 		AddSectionLabel(P, 2, 0, "Damage & Heal Meter (5 Tabs)")
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.MeterPanel, true)
 		AddChoiceRow(P, 0, -58, 498, "Active Tab",
 			{ { label = "DPS", value = 1 }, { label = "Total", value = 2 }, { label = "Party", value = 3 }, { label = "Boss", value = 4 }, { label = "Heal", value = 5 } },
 			function() return (NS.DB and NS.DB.meterTab) or 1 end,
 			function(v) NS.DB.meterTab = v; UpdateHUD() end)
-		AddActionBtn(P, 0, -96, 498, 30, "|cffffcc55Sync / Reset Meter|r",
+		AddActionBtn(P, 0, -96, 498, 30, function() return "|cffffcc55" .. L["Sync / Reset Meter"] .. "|r" end,
 			function() if NS.Modules.MeterPanel and NS.Modules.MeterPanel.Reset then NS.Modules.MeterPanel.Reset() end; UpdateHUD() end, "gold")
-		AddSectionLabel(P, 2, -140, "Center HUD & Class Modules")
+		AddSectionLabel(P, 2, -140, "Center HUD, Target Frame & Actionbar Cooldowns")
 		AddModuleModeCard(P, 0, -158, 498, NS.MODULE_BY_KEY.PlayerHUD, true)
-		AddModuleModeCard(P, 0, -198, 498, NS.MODULE_BY_KEY.SummonTracker, true)
-		AddModuleModeCard(P, 0, -238, 498, NS.MODULE_BY_KEY.ClassExtra, true)
-		AddModuleModeCard(P, 0, -278, 498, NS.MODULE_BY_KEY.HolidayCurrency, true)
-		AddInfoCard(P, -322, 86, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
+		AddDBChoice(P, 0, -198, 498, "Actionbar Cooldown Style",
+			{ { label = "Curtain", value = "curtain" }, { label = "Radial", value = "radial" }, { label = "Clean", value = "clean" } },
+			"hud", "cdStyle", "curtain", UpdateHUD)
+		AddDBToggle(P, 0, -236, 245, "Show Cooldown Numbers", "hud", "showCdNumbers", true, UpdateHUD)
+		AddDBToggle(P, 253, -236, 245, "Hide Short GCD (<1.5s)", "hud", "hideShortGCD", false, UpdateHUD)
+		AddModuleModeCard(P, 0, -276, 498, NS.MODULE_BY_KEY.TargetFrame, true)
+		AddModuleModeCard(P, 0, -316, 498, NS.MODULE_BY_KEY.SummonTracker, true)
+		AddModuleModeCard(P, 0, -356, 498, NS.MODULE_BY_KEY.ClassExtra, true)
+		AddModuleModeCard(P, 0, -396, 498, NS.MODULE_BY_KEY.HolidayCurrency, true)
+		AddInfoCard(P, -440, 86, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
 			"|cff00ffccAuto-Hiding Modular HUD:|r\n"
-			.. "• |cffffffffPets & Totems|r, |cffffffffClass Extra (Darkness)|r, |cffffffffAffixes & Bosses|r, and |cffffffffHoliday Currency|r auto-hide completely when inactive to keep 90% of your screen clean.")
+			.. "• |cffffffffTarget Frame|r, |cffffffffPets & Totems|r, |cffffffffClass Extra|r, and |cffffffffHoliday Currency|r auto-hide when inactive to keep 90% of your screen clean.")
 		EditorUI.pageWrappers[4] = wrap
 	end
 
@@ -870,7 +887,7 @@ EnsureEditorBuilt = function()
 		AddDBToggle(P, 0, -170, 498, "Auto-hide panel when there is no loot", "loot", "hideWhenEmpty", false, UpdateHUD)
 		AddDBToggle(P, 0, -206, 498, "Also keep native Game Loot HUD (AZS) visible", "loot", "keepNativeLoot", false,
 			function() if NS.SuppressNativeAndBlizzardUI then NS.SuppressNativeAndBlizzardUI() end; UpdateHUD() end)
-		AddActionBtn(P, 0, -250, 498, 32, "|cffffcc55Reset Session Drops, Chests & Gold History|r",
+		AddActionBtn(P, 0, -250, 498, 32, function() return "|cffffcc55" .. L["Reset Session Drops, Chests & Gold History"] .. "|r" end,
 			function() if NS.Modules.LootPanel then NS.Modules.LootPanel.Reset() end; UpdateHUD() end, "gold")
 		AddInfoCard(P, -294, 78, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
 			"|cff00ffcc0.8.0 Loot Mechanics:|r Displays Star tiers (|cffffea89★|r), Set items (|cff33ff66SET|r), Upgrades (|cff55ff88▲UP|r), Greater Affixes, and nearby |cff76e8d6[GROUND]|r loot sacks. Click any |cff76e8d6[GROUND]|r row to pick it up, hover for full affix stats, or |cffffea89Shift+Click|r to link in chat.")
@@ -878,36 +895,82 @@ EnsureEditorBuilt = function()
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(460)
+		local wrap, P = CreateScrollablePage(496)
 		AddSectionLabel(P, 2, 0, "Minimap (WoW Terrain + Minimal UI Border)")
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.Minimap, true)
 		AddDBToggle(P, 0, -58, 245, "Show Zone Name Header", "minimap", "showZoneName", true, UpdateHUD)
 		AddToggleRow(P, 253, -58, 245, "Rotate Minimap with Player",
 			function() return type(_G.GetCVar) == "function" and _G.GetCVar("rotateMinimap") == "1" end,
 			function(v) if type(_G.SetCVar) == "function" then pcall(_G.SetCVar, "rotateMinimap", v and "1" or "0") end end)
-		AddSectionLabel(P, 2, -104, "360° Compass (Camera-Aligned)")
-		AddModuleModeCard(P, 0, -122, 498, NS.MODULE_BY_KEY.Compass, true)
-		AddSliderRow(P, 0, -162, 498, "|cffe2e8f0360° Compass Radius (Drag to resize)|r", 80, 260, 4,
+		AddDBToggle(P, 0, -94, 498, "Show Elite Monster Markers on Minimap (|cffc466ffPurple Diamonds|r)", "minimap", "showElites", true, UpdateHUD)
+		AddSectionLabel(P, 2, -140, "360° Compass (Camera-Aligned)")
+		AddModuleModeCard(P, 0, -158, 498, NS.MODULE_BY_KEY.Compass, true)
+		AddSliderRow(P, 0, -198, 498, function() return "|cffe2e8f0" .. L["360° Compass Radius (Drag to resize)"] .. "|r" end, 80, 260, 4,
 			function() return NS.DB.compass.radius or 152 end,
 			function(v) NS.DB.compass.radius = v; if NS.MovableFrames.Compass then NS.RestoreBoxLayout("Compass", NS.MovableFrames.Compass) end end,
 			function(v) return fmt("%dpx", v) end)
-		AddDBChoice(P, 0, -218, 498, "When to Show Arrows",
+		AddDBChoice(P, 0, -254, 498, "When to Show Arrows",
 			{ { label = "Off-Screen Only", value = true }, { label = "All on Map", value = false } }, "compass", "onlyOffscreen", true)
-		AddSectionLabel(P, 2, -264, "Compass Tracking Filters")
-		AddDBToggle(P, 0, -282, 245, "Chests (Normal & Boss)", "compass", "showChests", false)
-		AddDBToggle(P, 253, -282, 245, "Lairs", "compass", "showLairs", false)
-		AddDBToggle(P, 0, -318, 245, "Portals, Totems & Pings", "compass", "showPortalsTotems", false)
-		AddDBToggle(P, 253, -318, 245, "Downed Allies", "compass", "showDowned", false)
-		AddDBToggle(P, 0, -354, 245, "Active Bosses", "compass", "showBosses", false)
-		AddToggleRow(P, 253, -354, 245, "3D World Crystals",
+		AddSectionLabel(P, 2, -300, "Compass Tracking Filters")
+		AddDBToggle(P, 0, -318, 245, "Chests (Normal & Boss)", "compass", "showChests", false)
+		AddDBToggle(P, 253, -318, 245, "Lairs", "compass", "showLairs", false)
+		AddDBToggle(P, 0, -354, 245, "Portals, Totems & Pings", "compass", "showPortalsTotems", false)
+		AddDBToggle(P, 253, -354, 245, "Downed Allies", "compass", "showDowned", false)
+		AddDBToggle(P, 0, -390, 245, "Active Bosses", "compass", "showBosses", false)
+		AddToggleRow(P, 253, -390, 245, "3D World Crystals",
 			function() return NS.GetModuleMode("WorldPins") == "minimal" end,
 			function(v) NS.SetModuleMode("WorldPins", v and "minimal" or "off") end)
 		EditorUI.pageWrappers[6] = wrap
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(530)
-		AddSectionLabel(P, 2, 0, "Expansion Color Theme (Click to switch entire UI live)")
+		local wrap, P = CreateScrollablePage(638)
+		AddSectionLabel(P, 2, 0, "Interface Language / Idioma")
+		local langBtns = {}
+		local langs = NS.LANGUAGES or { { key = "auto", label = "Auto" }, { key = "enUS", label = "English" }, { key = "ptBR", label = "Português" }, { key = "zhCN", label = "简体中文", font = "Fonts\\ZCOOLKUAILE.TTF" } }
+		local lW = floor((498 - (#langs - 1) * 6) / #langs)
+		for i = 1, #langs do
+			local ld = langs[i]
+			local lb = CreateFrame("Button", nil, P)
+			lb:SetSize(lW, 30)
+			lb:SetPoint("TOPLEFT", P, "TOPLEFT", (i - 1) * (lW + 6), -18)
+			ApplyCardPanel(lb); AttachHoverTint(lb)
+			lb._langKey = ld.key
+			if ld.font then
+				lb.txt = lb:CreateFontString(nil, "OVERLAY")
+				lb.txt:SetFont(ld.font, 11, "OUTLINE")
+				lb.txt:SetPoint("CENTER", lb, "CENTER", 0, 0)
+			else
+				lb.txt = NS.CreateFontText(lb, -1, "CENTER")
+				lb.txt:SetPoint("CENTER", lb, "CENTER", 0, 0)
+			end
+			lb.txt:SetText(ld.label)
+			lb:SetScript("OnClick", function()
+				NS.PlayUISound("UChatScrollButton")
+				if NS.ApplyLanguage then NS.ApplyLanguage(ld.key) end
+				RefreshEditorControls()
+			end)
+			langBtns[i] = lb
+		end
+		EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
+			local cur = (NS.DB and NS.DB.language) or "auto"
+			for i = 1, #langBtns do
+				local lb = langBtns[i]
+				local isSel = (lb._langKey == cur)
+				lb._isActive = isSel
+				if isSel then
+					lb:SetBackdropColor(THEME.activeBg[1], THEME.activeBg[2], THEME.activeBg[3], THEME.activeBg[4])
+					SetFlatBorder(lb, THEME.activeBorder[1], THEME.activeBorder[2], THEME.activeBorder[3], 1.0)
+					lb.txt:SetTextColor(0.95, 1, 0.96, 1)
+				else
+					lb:SetBackdropColor(THEME.cardBg[1], THEME.cardBg[2], THEME.cardBg[3], THEME.cardBg[4])
+					SetFlatBorder(lb, THEME.cardBorder[1], THEME.cardBorder[2], THEME.cardBorder[3], THEME.cardBorder[4])
+					lb.txt:SetTextColor(0.76, 0.82, 0.90, 1)
+				end
+			end
+		end
+
+		AddSectionLabel(P, 2, -62, "Expansion Color Theme (Click to switch entire UI live)")
 		local themeCards = {}
 		local order = NS.THEME_ORDER or { "classic", "tbc", "wotlk", "cataclysm" }
 		for i = 1, #order do
@@ -916,7 +979,7 @@ EnsureEditorBuilt = function()
 			if td then
 				local tc = CreateFrame("Button", nil, P)
 				tc:SetSize(245, 50)
-				tc:SetPoint("TOPLEFT", P, "TOPLEFT", ((i - 1) % 2) * 253, -18 - floor((i - 1) / 2) * 56)
+				tc:SetPoint("TOPLEFT", P, "TOPLEFT", ((i - 1) % 2) * 253, -80 - floor((i - 1) / 2) * 56)
 				ApplyCardPanel(tc); AttachHoverTint(tc)
 				tc._themeKey = tk
 				local sw = td.editor and td.editor.swatches
@@ -960,11 +1023,11 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddSectionLabel(P, 2, -138, "Font Style (Click to switch live)")
+		AddSectionLabel(P, 2, -200, "Font Style (Click to switch live)")
 		local fontCards = {}
 		for i = 1, #FONTS do
 			local fc = CreateFrame("Button", nil, P)
-			fc:SetSize(245, 34); fc:SetPoint("TOPLEFT", P, "TOPLEFT", ((i - 1) % 2) * 253, -156 - floor((i - 1) / 2) * 40)
+			fc:SetSize(245, 34); fc:SetPoint("TOPLEFT", P, "TOPLEFT", ((i - 1) % 2) * 253, -218 - floor((i - 1) / 2) * 40)
 			ApplyCardPanel(fc); AttachHoverTint(fc)
 			local preview = fc:CreateFontString(nil, "OVERLAY")
 			preview:SetFont(FONTS[i].path, 11, "OUTLINE"); preview:SetPoint("CENTER", fc, "CENTER", 0, 0); preview:SetText(FONTS[i].name)
@@ -982,17 +1045,18 @@ EnsureEditorBuilt = function()
 				else fc:SetBackdropColor(THEME.cardBg[1], THEME.cardBg[2], THEME.cardBg[3], THEME.cardBg[4]); SetFlatBorder(fc, THEME.cardBorder[1], THEME.cardBorder[2], THEME.cardBorder[3], THEME.cardBorder[4]); fc.preview:SetTextColor(0.76, 0.82, 0.90, 1) end
 			end
 		end
-		AddSliderRow(P, 0, -242, 498, "|cffe2e8f0Base Font Size (9 / 11 / 13 Tier Scale)|r", 9, 16, 1,
+		local afterFontY = -218 - (floor((#FONTS - 1) / 2) + 1) * 40 - 6
+		AddSliderRow(P, 0, afterFontY, 498, function() return "|cffe2e8f0" .. L["Base Font Size (9 / 11 / 13 Tier Scale)"] .. "|r" end, 9, 16, 1,
 			function() return NS.DB.fontSize or 11 end, function(v) NS.DB.fontSize = v; NS.RefreshAllFonts() end, function(v) return fmt("%dpx", v) end)
-		AddSectionLabel(P, 2, -306, "Gameplay & Chat Preferences")
-		AddToggleRow(P, 0, -324, 498, "Store Level-Ups to open with [T]",
+		AddSectionLabel(P, 2, afterFontY - 64, "Gameplay & Chat Preferences")
+		AddToggleRow(P, 0, afterFontY - 82, 498, "Store Level-Ups to open with [T]",
 			function() return type(_G.AZS_IsStoringLevels) == "function" and _G.AZS_IsStoringLevels() or false end,
 			function(v) if type(_G.AZS_SetStoringLevels) == "function" then _G.AZS_SetStoringLevels(v) end end)
-		AddModuleModeCard(P, 0, -360, 498, NS.MODULE_BY_KEY.Chat, true)
-		AddSectionLabel(P, 2, -408, "Sync & Maintenance")
-		AddActionBtn(P, 0, -426, 498, 30, "|cff00ffccForce Server Sync (AZSCMD sync)|r",
+		AddModuleModeCard(P, 0, afterFontY - 118, 498, NS.MODULE_BY_KEY.Chat, true)
+		AddSectionLabel(P, 2, afterFontY - 166, "Sync & Maintenance")
+		AddActionBtn(P, 0, afterFontY - 184, 498, 30, function() return "|cff00ffcc" .. L["Force Server Sync (AZSCMD sync)"] .. "|r" end,
 			function() SendAddonMessage("AZSCMD", "sync", "PARTY") end, "cyan")
-		AddActionBtn(P, 0, -464, 498, 30, "|cffff6b6bRestore All Default Settings|r", ResetEntireUI, "red")
+		AddActionBtn(P, 0, afterFontY - 222, 498, 30, function() return "|cffff6b6b" .. L["Restore All Default Settings"] .. "|r" end, ResetEntireUI, "red")
 		EditorUI.pageWrappers[7] = wrap
 	end
 end
@@ -1017,7 +1081,10 @@ NS.EditorHooks.ApplyTheme = function(th)
 	local accHex = (th and th.hex and th.hex.accent) or "|cff76e8d6"
 	for i = 1, #EditorUI.sectionLabels do
 		local lbl = EditorUI.sectionLabels[i]
-		if lbl and lbl._rawText then lbl:SetText(accHex .. lbl._rawText .. "|r") end
+		if lbl and lbl._locKey then
+			local txt = L[lbl._locKey]
+			lbl:SetText(accHex .. (NS.ACTIVE_LANG == "enUS" and upper(txt) or txt) .. "|r")
+		end
 	end
 	for i = 1, #EditorUI.scrollThumbs do
 		EditorUI.scrollThumbs[i]:SetVertexColor(THEME.teal[1], THEME.teal[2], THEME.teal[3], 0.80)

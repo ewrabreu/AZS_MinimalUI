@@ -4,7 +4,7 @@ local type, pcall, tonumber, tostring = type, pcall, tonumber, tostring
 local GetTime, SendAddonMessage, lower = GetTime, SendAddonMessage, string.lower
 
 local UPDATE_ORDER = {
-	"TopBar", "EventBanner", "BossBar", "PlayerHUD", "ClassExtra", "SummonTracker",
+	"TopBar", "EventBanner", "BossBar", "TargetFrame", "PlayerHUD", "ClassExtra", "SummonTracker",
 	"StoredBadge", "StatsPanel", "MeterPanel", "LootPanel", "RunObjectives",
 	"HolidayCurrency", "Minimap", "EliteTimer", "Nameplates",
 }
@@ -47,6 +47,14 @@ SlashCmdList["AZSMINIMALUI"] = function(msg)
 		if NS.SuppressNativeAndBlizzardUI then NS.SuppressNativeAndBlizzardUI() end
 	elseif msg == "classic" or msg == "tbc" or msg == "wotlk" or msg == "cataclysm" then
 		if NS.ApplyTheme then NS.ApplyTheme(msg) end
+	elseif msg == "en" or msg == "english" then
+		if NS.ApplyLanguage then NS.ApplyLanguage("enUS") end
+	elseif msg == "pt" or msg == "ptbr" or msg == "portugues" then
+		if NS.ApplyLanguage then NS.ApplyLanguage("ptBR") end
+	elseif msg == "zh" or msg == "zhcn" or msg == "cn" or msg == "chinese" then
+		if NS.ApplyLanguage then NS.ApplyLanguage("zhCN") end
+	elseif msg == "auto" then
+		if NS.ApplyLanguage then NS.ApplyLanguage("auto") end
 	elseif string.sub(msg, 1, 6) == "theme " then
 		local t = string.sub(msg, 7)
 		if t == "bc" or t == "burning crusade" then t = "tbc"
@@ -71,6 +79,7 @@ MainDriver:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
 		if arg1 == NS.ADDON_NAME then
 			NS.InitializeDB()
+			if NS.ApplyLanguage then NS.ApplyLanguage(NS.DB.language, true) end
 			if NS.ApplyTheme then NS.ApplyTheme(NS.DB.theme, true) end
 			NS.RefreshAllLayouts()
 			NS.SuppressNativeAndBlizzardUI()

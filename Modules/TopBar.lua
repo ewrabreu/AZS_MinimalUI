@@ -1,7 +1,7 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local floor, max, tonumber, tostring, fmt = math.floor, math.max, tonumber, tostring, string.format
-local COLORS, SetText, FormatTime, FormatNumber = NS.COLORS, NS.SetText, NS.FormatTime, NS.FormatNumber
+local COLORS, SetText, FormatTime, FormatNumber, L = NS.COLORS, NS.SetText, NS.FormatTime, NS.FormatNumber, NS.L
 
 local TEX_EYE_GREEN  = NS.Media("group-finder-eye-green")
 local TEX_EYE_ORANGE = NS.Media("group-finder-eye-orange")
@@ -67,31 +67,32 @@ function Mod.Update(ctx)
 		local diff = zone.diff or ("T" .. tostring(zone.dt or 0))
 		local heroic = (tonumber(zone.heroic) or 0) > 0 and (" |cffff5555H" .. zone.heroic .. "|r") or ""
 		local stateTag = ""
-		if run.ph == "paused" then stateTag = "  |cffffd100PAUSED|r"
-		elseif run.ph == "ready" then stateTag = "  |cff66ff88READY|r" end
+		if run.ph == "paused" then stateTag = "  |cffffd100" .. L["PAUSED"] .. "|r"
+		elseif run.ph == "ready" then stateTag = "  |cff66ff88" .. L["READY"] .. "|r" end
 		SetText(TopBar.leftText, fmt("%s%s|r |cffbbbbbb[%s%s]|r  |cffffffff%s|r%s", titleHex, zname, diff, heroic, FormatTime(ctx.runClock), stateTag))
 
 		local nbs, nbc, nb = run.nbs, tonumber(run.nbc) or 0, tonumber(run.nb) or -1
 		local bossStatus, cTex
 		if nbs == "up" then
-			cTex, bossStatus = TEX_BADGE_BOSS, fmt("%sBOSS #%d ACTIVE|r", bossHex, nbc)
+			cTex, bossStatus = TEX_BADGE_BOSS, fmt("%s" .. L["BOSS #%d ACTIVE"] .. "|r", bossHex, nbc)
 		elseif nbs == "known" then
 			cTex = TEX_CLS_BOSS
-			local bname = (run.nbn and run.nbn ~= "") and run.nbn or ("Boss #" .. nbc)
+			local bname = (run.nbn and run.nbn ~= "") and run.nbn or (L["Boss"] .. " #" .. nbc)
 			if run.nbm == "rift" and run.rift ~= nil then
-				bossStatus = fmt("%sRift %d%%|r · %s%s|r%s", rareHex, tonumber(run.rift) or 0, titleHex, bname, nb >= 0 and (" (" .. FormatTime(nb) .. ")") or "")
+				bossStatus = fmt("%s" .. L["Rift %d%%"] .. "|r · %s%s|r%s", rareHex, tonumber(run.rift) or 0, titleHex, bname, nb >= 0 and (" (" .. FormatTime(nb) .. ")") or "")
 			elseif nb >= 0 then
-				bossStatus = fmt("%s%s|r in |cffffffff%s|r", titleHex, bname, FormatTime(nb))
+				bossStatus = fmt(L["%s in %s"], titleHex .. bname .. "|r", "|cffffffff" .. FormatTime(nb) .. "|r")
 			else
 				bossStatus = titleHex .. bname .. "|r"
 			end
 		elseif nbs == "unknown" then
 			cTex = TEX_SKULL
-			bossStatus = nb >= 0 and fmt("%sEndless #%d|r in |cffffffff%s|r", bossHex, nbc, FormatTime(nb)) or fmt("%sEndless #%d|r", bossHex, nbc)
+			local endTag = fmt("%s" .. L["Endless #%d"] .. "|r", bossHex, nbc)
+			bossStatus = nb >= 0 and fmt(L["%s in %s"], endTag, "|cffffffff" .. FormatTime(nb) .. "|r") or endTag
 		else
 			cTex = TEX_CLS_GEN
 			local left = tonumber(run.left) or -1
-			bossStatus = left >= 0 and ("Final: |cffffffff" .. FormatTime(left) .. "|r") or (accHex .. tostring(run.ph or "In Run") .. "|r")
+			bossStatus = left >= 0 and (L["Final:"] .. " |cffffffff" .. FormatTime(left) .. "|r") or (accHex .. tostring(run.ph or "In Run") .. "|r")
 		end
 		SetTex(TopBar.centerIcon, cTex, false)
 		SetText(TopBar.centerText, bossStatus)
@@ -101,15 +102,16 @@ function Mod.Update(ctx)
 		if swarmPct >= 80 then swarmColor, eyeTex = "|cffff3333", TEX_EYE_RED
 		elseif swarmPct >= 50 then swarmColor, eyeTex = "|cffffcc00", TEX_EYE_ORANGE end
 		SetTex(TopBar.eyeIcon, eyeTex, true)
-		SetText(TopBar.rightText, fmt("Horde: %s%d%%|r  Kills: |cffffffff%s|r %s(E:%d)|r  Gold: |cffffd700%s|r |cffaaaaaa(Cache:%s)|r",
-			swarmColor, swarmPct, FormatNumber(run.kills), accHex, tonumber(run.ek) or 0, FormatNumber(run.gold), FormatNumber(run.cache)))
+		SetText(TopBar.rightText, fmt("%s %s%d%%|r  %s |cffffffff%s|r %s(E:%d)|r  %s |cffffd700%s|r |cffaaaaaa(%s%s)|r",
+			L["Horde:"], swarmColor, swarmPct, L["Kills:"], FormatNumber(run.kills), accHex, tonumber(run.ek) or 0,
+			L["Gold:"], FormatNumber(run.gold), L["Cache:"], FormatNumber(run.cache)))
 	else
 		SetTex(TopBar.eyeIcon, TEX_EYE_PURPLE, true)
 		SetTex(TopBar.centerIcon, TEX_BADGE_BOSS, false)
 		local thName = (th and th.name) or "Classic"
 		SetText(TopBar.leftText, fmt("%sAZS Minimal UI|r |cffaaaaaa(%s · v%s)|r", titleHex, thName, NS.VERSION))
-		SetText(TopBar.centerText, "|cffdddddd90% Free Screen · 360° Compass · ARPG HUD|r")
-		SetText(TopBar.rightText, accHex .. "/minui|r |cffaaaaaato edit|r")
+		SetText(TopBar.centerText, "|cffdddddd" .. L["90% Free Screen · 360° Compass · ARPG HUD"] .. "|r")
+		SetText(TopBar.rightText, accHex .. "/minui|r |cffaaaaaa" .. L["to edit"] .. "|r")
 	end
 end
 

@@ -5,8 +5,8 @@ local fmt, lower, gsub = string.format, string.lower, string.gsub
 local UnitHealth, UnitHealthMax, UnitLevel, UnitBuff, GetSpellInfo = UnitHealth, UnitHealthMax, UnitLevel, UnitBuff, GetSpellInfo
 local UnitExists, UnitName, UnitClass, UnitIsConnected, UnitIsDeadOrGhost, GetNumPartyMembers =
 	UnitExists, UnitName, UnitClass, UnitIsConnected, UnitIsDeadOrGhost, GetNumPartyMembers
-local COLORS, Wipe, SetText, GetSpellIcon, ResolveIcon, FormatNumber, FormatShortTime, GetClassRGB =
-	NS.COLORS, NS.Wipe, NS.SetText, NS.GetSpellIcon, NS.ResolveIcon, NS.FormatNumber, NS.FormatShortTime, NS.GetClassRGB
+local COLORS, Wipe, SetText, GetSpellIcon, ResolveIcon, FormatNumber, FormatShortTime, GetClassRGB, L =
+	NS.COLORS, NS.Wipe, NS.SetText, NS.GetSpellIcon, NS.ResolveIcon, NS.FormatNumber, NS.FormatShortTime, NS.GetClassRGB, NS.L
 local BT = NS.BuffTracker
 
 local TEX_HEART_RED  = NS.Media("icon-heart-red")
@@ -59,11 +59,11 @@ end)
 XPBar.clickBtn:SetScript("OnEnter", function(self)
 	if not (GameTooltip and self._sl and self._sl > 0) then return end
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText(fmt("Stored Upgrades: +%d", self._sl), 1.0, 0.88, 0.25)
+	GameTooltip:SetText(fmt(L["Stored Upgrades: +%d"], self._sl), 1.0, 0.88, 0.25)
 	if self._rr and self._rr > 0 then
-		GameTooltip:AddLine(fmt("Rerolls available: %d", self._rr), 0.78, 0.86, 0.94)
+		GameTooltip:AddLine(fmt(L["Rerolls available: %d"], self._rr), 0.78, 0.86, 0.94)
 	end
-	GameTooltip:AddLine("Press [T] or Click to claim your upgrade!", 0.40, 1.0, 0.65)
+	GameTooltip:AddLine(L["Press [T] or Click to claim your upgrade!"], 0.40, 1.0, 0.65)
 	GameTooltip:Show()
 end)
 XPBar.clickBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -226,6 +226,10 @@ local function CreateSquareSlot(parent, isButton)
 	f.cdOverlay:SetTexture(TEX_BLANK)
 	f.cdOverlay:SetVertexColor(0, 0, 0, 0.72)
 	f.cdOverlay:Hide()
+	f.cdSwipe = CreateFrame("Cooldown", nil, f)
+	f.cdSwipe:SetAllPoints(f.icon)
+	f.cdSwipe:SetFrameLevel(f:GetFrameLevel() + 2)
+	f.cdSwipe:Hide()
 	f.auraBorder = NS.AttachAuraBorder(f, 10, 4)
 	f.txtLayer = CreateFrame("Frame", nil, f)
 	f.txtLayer:SetAllPoints(f)
@@ -255,8 +259,8 @@ local function ShowSpellTooltip(self)
 	if type(tipText) == "string" and tipText ~= "" then
 		GameTooltip:SetText(spellName, 1, 1, 1)
 		GameTooltip:AddDoubleLine(
-			fmt("Rank %d", rank),
-			cdMax > 0 and fmt("Cooldown: %.1fs", cdMax) or "",
+			fmt(L["Rank %d"], rank),
+			cdMax > 0 and fmt(L["Cooldown: %.1fs"], cdMax) or "",
 			0.65, 0.72, 0.80, 0.45, 0.88, 1.0
 		)
 		GameTooltip:AddLine(tipText, 1, 0.82, 0, true)
@@ -269,13 +273,13 @@ local function ShowSpellTooltip(self)
 			GameTooltip:SetText(spellName, 1, 1, 1)
 		end
 		if cdMax > 0 then
-			GameTooltip:AddDoubleLine(fmt("Rank %d", rank), fmt("Cooldown: %.1fs", cdMax), 0.65, 0.72, 0.80, 0.45, 0.88, 1.0)
+			GameTooltip:AddDoubleLine(fmt(L["Rank %d"], rank), fmt(L["Cooldown: %.1fs"], cdMax), 0.65, 0.72, 0.80, 0.45, 0.88, 1.0)
 		elseif rank > 0 then
-			GameTooltip:AddLine(fmt("Rank %d", rank), 0.65, 0.72, 0.80)
+			GameTooltip:AddLine(fmt(L["Rank %d"], rank), 0.65, 0.72, 0.80)
 		end
 	end
 	if cd > 0.05 then
-		GameTooltip:AddLine(fmt("Ready in: %.1fs", cd), 1.0, 0.45, 0.45)
+		GameTooltip:AddLine(fmt(L["Ready in: %.1fs"], cd), 1.0, 0.45, 0.45)
 	end
 	local meterLines = NS.GetMeterCached()
 	if type(meterLines) == "table" then
@@ -323,10 +327,10 @@ local function ShowItemTooltip(self)
 		GameTooltip:AddLine(gsub(g.text, " · ", "\n"), 1, 1, 1, true)
 	end
 	if self._buffRem and self._buffRem > 0.05 then
-		GameTooltip:AddLine(fmt("Active: %s remaining", FormatShortTime(self._buffRem, true)), 0.35, 1.0, 0.65)
+		GameTooltip:AddLine(fmt(L["Active: %s remaining"], FormatShortTime(self._buffRem, true)), 0.35, 1.0, 0.65)
 	end
 	if self._cdRem and self._cdRem > 0.05 then
-		GameTooltip:AddLine(fmt("Cooldown: %s", FormatShortTime(self._cdRem, true)), 1.0, 0.82, 0.25)
+		GameTooltip:AddLine(fmt(L["Cooldown: %s"], FormatShortTime(self._cdRem, true)), 1.0, 0.82, 0.25)
 	end
 	GameTooltip:Show()
 end
@@ -364,15 +368,15 @@ MountSlot:SetScript("OnEnter", function(self)
 	local d = _G.AZS_DASH
 	local isSteed = (not d) or (d.k == "steed")
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText(isSteed and "Divine Steed (Mount)" or "Dash", 1, 0.88, 0.40)
+	GameTooltip:SetText(isSteed and L["Divine Steed (Mount)"] or L["Dash"], 1, 0.88, 0.40)
 	local n, m, rc = (d and tonumber(d.n)) or 0, (d and tonumber(d.m)) or 2, (d and tonumber(d.rc)) or 6
-	GameTooltip:AddLine(fmt("Charges: %d / %d  (Recharge: %.1fs)", n, m, rc), 0.78, 0.86, 0.94)
+	GameTooltip:AddLine(fmt(L["Charges: %d / %d  (Recharge: %.1fs)"], n, m, rc), 0.78, 0.86, 0.94)
 	if self._rideRem and self._rideRem > 0.05 then
-		GameTooltip:AddLine(fmt("Mounted: %.1fs remaining", self._rideRem), 0.35, 1.0, 0.65)
+		GameTooltip:AddLine(fmt(L["Mounted: %.1fs remaining"], self._rideRem), 0.35, 1.0, 0.65)
 	elseif self._cdRem and self._cdRem > 0.05 then
-		GameTooltip:AddLine(fmt("Next charge in: %.1fs", self._cdRem), 1.0, 0.82, 0.25)
+		GameTooltip:AddLine(fmt(L["Next charge in: %.1fs"], self._cdRem), 1.0, 0.82, 0.25)
 	else
-		GameTooltip:AddLine("Status: Ready (Shift or Click)", 0.40, 1.0, 0.65)
+		GameTooltip:AddLine(L["Status: Ready (Shift or Click)"], 0.40, 1.0, 0.65)
 	end
 	GameTooltip:Show()
 end)
@@ -402,9 +406,9 @@ local function ShowPassiveTooltip(self)
 		if e.text and e.text ~= "" then GameTooltip:AddLine(e.text, 0.92, 0.94, 0.98, true) end
 	end
 	if e.rem and e.rem > 0 then
-		GameTooltip:AddLine(fmt("Active: %s remaining", FormatShortTime(e.rem, true)), 0.35, 1.0, 0.65)
+		GameTooltip:AddLine(fmt(L["Active: %s remaining"], FormatShortTime(e.rem, true)), 0.35, 1.0, 0.65)
 	elseif e.cdRem and e.cdRem > 0 then
-		GameTooltip:AddLine(fmt("Cooldown: %s", FormatShortTime(e.cdRem, true)), 1.0, 0.82, 0.25)
+		GameTooltip:AddLine(fmt(L["Cooldown: %s"], FormatShortTime(e.cdRem, true)), 1.0, 0.82, 0.25)
 	end
 	GameTooltip:Show()
 end
@@ -425,19 +429,40 @@ end
 
 local PartyCards = {}
 local function OnPartyCardEnter(self)
+	if self.hl then self.hl:SetVertexColor(1, 1, 1, 0.38) end
 	if GameTooltip and self._unit and UnitExists(self._unit) then
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetUnit(self._unit)
+		GameTooltip:AddLine(L["Left-Click: Inspect"], 0.35, 0.95, 0.78)
 		GameTooltip:Show()
 	end
 end
 
+local function OnPartyCardLeave(self)
+	if self.hl then self.hl:SetVertexColor(1, 1, 1, 0.18) end
+	HideTooltip()
+end
+
+local function OnPartyCardClick(self, button)
+	local unit = self._unit
+	if not (unit and UnitExists(unit)) then return end
+	if button == "RightButton" then
+		if type(_G.AZS) == "table" and type(_G.AZS.OnGroupFrameMouseUp) == "function" then
+			pcall(_G.AZS.OnGroupFrameMouseUp, self, button)
+		end
+	elseif type(_G.AZS_InspectUnit) == "function" then
+		pcall(_G.AZS_InspectUnit, unit)
+	end
+end
+
 for i = 1, MAX_PARTY do
-	local holder = CreateFrame("Frame", nil, PartyStrip)
+	local holder = CreateFrame("Button", nil, PartyStrip)
 	holder:SetSize(P_BAR_W, P_BAR_H)
 	holder:EnableMouse(true)
+	holder:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	holder:SetScript("OnEnter", OnPartyCardEnter)
-	holder:SetScript("OnLeave", HideTooltip)
+	holder:SetScript("OnLeave", OnPartyCardLeave)
+	holder:SetScript("OnClick", OnPartyCardClick)
 
 	holder.threatGlow = holder:CreateTexture(nil, "BACKGROUND")
 	holder.threatGlow:SetSize(P_CASE_W, P_CASE_H)
@@ -489,6 +514,7 @@ end
 
 local function RenderMiniPartyCard(card, unit, name, cls, hp, hpm, connected, dead, revivePct, pulse)
 	card._unit = unit
+	card.unit = unit
 	local r, g, b = GetClassRGB(cls)
 	SetText(card.name, "|cffffffff" .. name .. "|r")
 	if not connected then
@@ -497,7 +523,7 @@ local function RenderMiniPartyCard(card, unit, name, cls, hp, hpm, connected, de
 		card.threatGlow:Hide()
 		card.case:SetVertexColor(0.48, 0.50, 0.54, 1)
 		card.bar:SetMinMaxValues(0, 100); card.bar:SetValue(0)
-		SetText(card.val, "|cff999999OFF|r")
+		SetText(card.val, "|cff999999" .. L["OFF"] .. "|r")
 	elseif revivePct ~= nil then
 		card:SetAlpha(1.0)
 		card.threatGlow:SetVertexColor(1, 0.18, 0.22, pulse)
@@ -506,14 +532,14 @@ local function RenderMiniPartyCard(card, unit, name, cls, hp, hpm, connected, de
 		card.icon:SetTexture(TEX_HEART_RED); card.icon:SetTexCoord(0, 1, 0, 1); card.icon:SetVertexColor(1, 0.28, 0.30, pulse)
 		card.bar:SetMinMaxValues(0, 100); card.bar:SetValue(revivePct)
 		card.bar:SetStatusBarColor(1.0, 0.26, 0.28, pulse)
-		SetText(card.val, fmt("|cffffea89REV %d%%|r", revivePct))
+		SetText(card.val, "|cffffea89" .. fmt(L["REV %d%%"], revivePct) .. "|r")
 	elseif dead then
 		card:SetAlpha(0.68)
 		card.threatGlow:Hide()
 		card.case:SetVertexColor(0.68, 0.30, 0.32, 1)
 		card.icon:SetTexture(TEX_SKULL); card.icon:SetTexCoord(0, 1, 0, 1); card.icon:SetVertexColor(0.95, 0.35, 0.35, 0.95)
 		card.bar:SetMinMaxValues(0, 100); card.bar:SetValue(0)
-		SetText(card.val, "|cffff5555DEAD|r")
+		SetText(card.val, "|cffff5555" .. L["DEAD"] .. "|r")
 	else
 		local pct = (hp / hpm) * 100
 		card:SetAlpha(1.0)
@@ -670,9 +696,64 @@ local function UpdateMountSlot(ctx)
 	end
 end
 
+local function FormatBarTenth(sec)
+	return fmt("%.1f", max(0, sec or 0))
+end
+
+local lastSpellsAt, spellsClockAt = nil, 0
+local function GetSpellsElapsed(ctx)
+	local clockNow = (not ctx.inHub and ctx.run and ctx.run.ph and ctx.runClock) or ctx.now
+	local rawAt = tonumber(_G.AZS_SPELLS_AT)
+	if rawAt and rawAt ~= lastSpellsAt then
+		lastSpellsAt = rawAt
+		spellsClockAt = clockNow
+	end
+	if not lastSpellsAt then return 0 end
+	return max(0, clockNow - spellsClockAt)
+end
+
+local function ApplySlotCooldownVisual(slot, now, cdRem, cdDur, isPaused, textStr)
+	local hudCfg = (NS.DB and NS.DB.hud) or NS.DEFAULTS.hud
+	local style = (hudCfg and hudCfg.cdStyle) or "curtain"
+	local showNum = (not hudCfg) or (hudCfg.showCdNumbers ~= false)
+	local dur = max(0.1, (cdDur and cdDur > 0) and cdDur or cdRem)
+	if style == "radial" then
+		slot.cdOverlay:Hide()
+		local start = now - max(0, dur - cdRem)
+		if isPaused or not slot._swStart or math.abs((slot._swStart + (slot._swDur or 0)) - (now + cdRem)) > 0.35 or math.abs((slot._swDur or 0) - dur) > 0.25 then
+			slot._swStart, slot._swDur = start, dur
+			slot.cdSwipe:SetCooldown(start, dur)
+		end
+		slot.cdSwipe:Show()
+		slot.icon:SetVertexColor(0.82, 0.82, 0.86, 1)
+	elseif style == "clean" then
+		slot.cdOverlay:Hide()
+		slot.cdSwipe:Hide()
+		slot._swStart = nil
+		slot.icon:SetVertexColor(0.55, 0.55, 0.62, 1)
+	else
+		slot.cdSwipe:Hide()
+		slot._swStart = nil
+		local frac = min(1.0, cdRem / dur)
+		slot.cdOverlay:SetHeight(max(1, (SQ_SIZE - 4) * frac))
+		slot.cdOverlay:Show()
+		slot.icon:SetVertexColor(0.50, 0.50, 0.56, 1)
+	end
+	SetText(slot.cdText, showNum and textStr or "")
+end
+
+local function ClearSlotCooldownVisual(slot)
+	slot.cdOverlay:Hide()
+	slot.cdSwipe:Hide()
+	slot._swStart = nil
+	slot.icon:SetVertexColor(1, 1, 1, 1)
+	SetText(slot.cdText, "")
+end
+
 local function UpdateItemSlots(ctx)
 	local gear = _G.AZS_GEAR
 	local hasGear = type(gear) == "table"
+	local isPaused = ctx.run and (ctx.run.ph == "paused" or ctx.run.ph == "choosing")
 	for i = 1, NUM_ITEMS do
 		local slot = ItemSlots[i]
 		local g = hasGear and gear[i] or nil
@@ -691,25 +772,22 @@ local function UpdateItemSlots(ctx)
 			slot._buffRem, slot._cdRem = buffRem, cdRem
 			if buffRem > 0.05 then
 				slot.cdOverlay:Hide()
+				slot.cdSwipe:Hide()
+				slot._swStart = nil
 				slot.icon:SetVertexColor(1, 1, 1, 1)
 				if gImm then
 					slot.auraBorder:SetBackdropBorderColor(0.18, 0.96, 0.45, 1.0)
 				else
 					slot.auraBorder:SetBackdropBorderColor(0.20, 0.95, 0.72, 1.0)
 				end
-				SetText(slot.cdText, "|cff55ffbb" .. FormatShortTime(buffRem, true) .. "|r")
-			elseif cdRem > 0.05 then
+				SetText(slot.cdText, "|cff55ffbb" .. FormatBarTenth(buffRem) .. "|r")
+			elseif cdRem > 0.01 then
 				local dur = (cdDur and cdDur > 0) and cdDur or 15
-				slot.cdOverlay:SetHeight(max(1, (SQ_SIZE - 4) * min(1.0, cdRem / dur)))
-				slot.cdOverlay:Show()
-				slot.icon:SetVertexColor(0.50, 0.50, 0.56, 1)
 				slot.auraBorder:SetBackdropBorderColor(col[1], col[2], col[3], 0.85)
-				SetText(slot.cdText, "|cffffd100" .. FormatShortTime(cdRem, true) .. "|r")
+				ApplySlotCooldownVisual(slot, ctx.now, cdRem, dur, isPaused, "|cffffd100" .. FormatBarTenth(cdRem) .. "|r")
 			else
-				slot.cdOverlay:Hide()
-				slot.icon:SetVertexColor(1, 1, 1, 1)
+				ClearSlotCooldownVisual(slot)
 				slot.auraBorder:SetBackdropBorderColor(col[1], col[2], col[3], 0.95)
-				SetText(slot.cdText, "")
 			end
 			if GameTooltip and GameTooltip:IsOwned(slot) and (ctx.tickId % 5 == 0) then
 				ShowItemTooltip(slot)
@@ -717,10 +795,9 @@ local function UpdateItemSlots(ctx)
 		else
 			slot._gear, slot._buffRem, slot._cdRem = nil, 0, 0
 			slot.icon:Hide()
-			slot.cdOverlay:Hide()
+			ClearSlotCooldownVisual(slot)
 			slot.auraBorder:SetBackdropBorderColor(COLORS.verydarkgray[1], COLORS.verydarkgray[2], COLORS.verydarkgray[3], 0.65)
 			slot:SetAlpha(0.42)
-			SetText(slot.cdText, "")
 			SetText(slot.rankText, "")
 		end
 	end
@@ -976,6 +1053,7 @@ local function UpdateMiniParty(ctx)
 	LayoutPartyCards(shown)
 	for i = shown + 1, MAX_PARTY do
 		PartyCards[i]._unit = nil
+		PartyCards[i].unit = nil
 		if PartyCards[i]:IsShown() then PartyCards[i]:Hide() end
 	end
 end
@@ -1049,9 +1127,9 @@ function Mod.Update(ctx)
 			HPBar.immuneText:Show()
 		end
 		if immRem and immRem > 0.05 then
-			SetText(HPBar.immuneText, fmt("|cffffffffIMMUNE|r |cffb8ffca(%.1fs)|r", immRem))
+			SetText(HPBar.immuneText, fmt("|cffffffff%s|r |cffb8ffca(%.1fs)|r", L["IMMUNE"], immRem))
 		else
-			SetText(HPBar.immuneText, "|cffffffffIMMUNE|r")
+			SetText(HPBar.immuneText, "|cffffffff" .. L["IMMUNE"] .. "|r")
 		end
 	else
 		if lastImmune then
@@ -1111,7 +1189,7 @@ function Mod.Update(ctx)
 			XPBar.glow:Show()
 			XPBar.clickBtn:EnableMouse(true)
 		end
-		SetText(XPBar.txt, fmt("|cffffffff[T] +%d Ready!|r |cffffea89(Item / Skill)|r", sl))
+		SetText(XPBar.txt, "|cffffffff" .. fmt(L["[T] +%d Ready!"], sl) .. "|r |cffffea89" .. L["(Item / Skill)"] .. "|r")
 	else
 		if lastStoredReady then
 			lastStoredReady = false
@@ -1122,13 +1200,17 @@ function Mod.Update(ctx)
 		end
 		XPBar:SetMinMaxValues(0, xpn)
 		XPBar:SetValue(xp)
-		SetText(XPBar.txt, fmt("Level %d  (%.0f%%)", lvl, (xp / xpn) * 100))
+		SetText(XPBar.txt, fmt(L["Level %d  (%.0f%%)"], lvl, (xp / xpn) * 100))
 	end
 
 	UpdateClassOrb(lvl)
 
 	local spells = _G.AZS_SPELLS
 	local hasSpells = (type(spells) == "table")
+	local isPaused = run and (run.ph == "paused" or run.ph == "choosing")
+	local spDt = GetSpellsElapsed(ctx)
+	local hudCfg = (NS.DB and NS.DB.hud) or NS.DEFAULTS.hud
+	local hideShortGCD = hudCfg and hudCfg.hideShortGCD == true
 	for i = 1, NUM_SKILLS do
 		local slot = SkillSlots[i]
 		local sp = hasSpells and spells[i] or nil
@@ -1137,23 +1219,19 @@ function Mod.Update(ctx)
 			if slot._icon ~= icon then slot._icon = icon; slot.icon:SetTexture(icon) end
 			slot.icon:Show()
 			local rank = tonumber(sp.rank) or 1
-			local cd = tonumber(sp.cd) or 0
+			local rawCd = tonumber(sp.cd) or 0
+			local cd = rawCd > 0 and max(0, rawCd - spDt) or 0
 			local cdMax = tonumber(sp.cdmax) or 0
 			slot._spellKey, slot._spellId, slot._spellRank, slot._spellCd, slot._spellCdMax = sp.key, tonumber(sp.spell), rank, cd, cdMax
 			slot:SetAlpha(1.0)
 			SetText(slot.rankText, "|cffffea89" .. tostring(rank) .. "|r")
-			if cd > 0.05 then
-				local frac = min(1.0, cd / max(0.1, cdMax > 0 and cdMax or 1))
-				slot.cdOverlay:SetHeight(max(1, (SQ_SIZE - 4) * frac))
-				slot.cdOverlay:Show()
-				slot.icon:SetVertexColor(0.50, 0.50, 0.55, 1)
+			local isShortGCD = hideShortGCD and cdMax <= 1.6 and cd <= 1.55
+			if cd > 0.01 and not isShortGCD then
 				slot.auraBorder:SetBackdropBorderColor(0.35, 0.38, 0.46, 0.85)
-				SetText(slot.cdText, fmt("%.1f", cd))
+				ApplySlotCooldownVisual(slot, ctx.now, cd, cdMax > 0 and cdMax or 1, isPaused, FormatBarTenth(cd))
 			else
-				slot.cdOverlay:Hide()
-				slot.icon:SetVertexColor(1, 1, 1, 1)
+				ClearSlotCooldownVisual(slot)
 				slot.auraBorder:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.92)
-				SetText(slot.cdText, "")
 			end
 			if GameTooltip and GameTooltip:IsOwned(slot) and (ctx.tickId % 5 == 0) then
 				ShowSpellTooltip(slot)
@@ -1161,10 +1239,9 @@ function Mod.Update(ctx)
 		else
 			slot._spellKey, slot._spellId = nil, nil
 			slot.icon:Hide()
-			slot.cdOverlay:Hide()
+			ClearSlotCooldownVisual(slot)
 			slot.auraBorder:SetBackdropBorderColor(COLORS.verydarkgray[1], COLORS.verydarkgray[2], COLORS.verydarkgray[3], 0.65)
 			slot:SetAlpha(0.42)
-			SetText(slot.cdText, "")
 			SetText(slot.rankText, "")
 		end
 	end

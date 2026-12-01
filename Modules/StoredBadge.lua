@@ -1,7 +1,7 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local tonumber, type, fmt = tonumber, type, string.format
-local COLORS, SetText = NS.COLORS, NS.SetText
+local COLORS, SetText, L = NS.COLORS, NS.SetText, NS.L
 
 local StoredBadge = CreateFrame("Button", "AZS_MinUI_StoredBadge", UIParent)
 NS.RegisterMovableBox("StoredBadge", "Revive Alert", StoredBadge)
@@ -37,11 +37,11 @@ function Mod.Update(ctx)
 	local revive = _G.AZS_REVIVE
 	if not hidden and revive and (tonumber(revive.down) or 0) > 0 then
 		if not lastRed then lastRed = true; StoredBadge.gem:SetVertexColor(1.0, 0.20, 0.20, 1) end
-		SetText(StoredBadge.txt, fmt("|cffff4444Ally Down! (%.0f%%)|r", (tonumber(revive.rshare) or 0) * 100))
+		SetText(StoredBadge.txt, "|cffff4444" .. fmt(L["Ally Down! (%.0f%%)"], (tonumber(revive.rshare) or 0) * 100) .. "|r")
 		StoredBadge:Show()
 	elseif ctx.isEditing then
 		if not lastRed then lastRed = true; StoredBadge.gem:SetVertexColor(1.0, 0.20, 0.20, 1) end
-		SetText(StoredBadge.txt, "|cffff6666Ally Down! (Revive Preview)|r")
+		SetText(StoredBadge.txt, "|cffff6666" .. L["Ally Down! (Revive Preview)"] .. "|r")
 		StoredBadge:Show()
 	elseif StoredBadge:IsShown() then
 		StoredBadge:Hide()
