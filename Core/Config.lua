@@ -1,8 +1,8 @@
 local ADDON_NAME, NS = ...
 if type(NS) ~= "table" then _G.AZS_MinimalUI_NS = _G.AZS_MinimalUI_NS or {}; NS = _G.AZS_MinimalUI_NS end
 NS.ADDON_NAME     = ADDON_NAME or "AZS_MinimalUI"
-NS.VERSION        = "3.7.0"
-NS.LAYOUT_VERSION = 45
+NS.VERSION        = "3.8.0"
+NS.LAYOUT_VERSION = 53
 NS.AZS_MEDIA      = "Interface\\AddOns\\AzerothSurvivorsUI\\Assets\\"
 NS.OWN_MEDIA      = "Interface\\AddOns\\AZS_MinimalUI\\Assets\\"
 
@@ -177,10 +177,9 @@ NS.MODULE_DEFS = {
 	{ key = "StoredBadge",     label = "Revive Alert (Ally Down)",     desc = "Downed ally revive banner (Stored Levels flash on XP Bar)",             modes = M3, defaultMode = "minimal",  boxes = { "StoredBadge" },               azsParts = { "levels", "revive" } },
 	{ key = "StatsPanel",      label = "Stats Panel",                  desc = "Survivability, caps, Luck, Gold (Original: native Run Stats)",          modes = M3, defaultMode = "minimal",  boxes = { "StatsPanel" } },
 	{ key = "MeterPanel",      label = "Damage & Heal Meter (5 Tabs)", desc = "DPS, Total, Party Total, Boss DPS per player, and Healing",             modes = M3, defaultMode = "minimal",  boxes = { "MeterPanel" },                azsParts = { "meter" } },
-	{ key = "LootPanel",       label = "Loot & Drops (0.8.0)",         desc = "Stars, Sets, Upgrades, ground sacks, chests, and run gold",             modes = M3, defaultMode = "minimal",  boxes = { "LootPanel" },                 azsParts = { "loot" } },
-	{ key = "RunObjectives",   label = "Affixes, Hexes & Bosses",      desc = "Heroic affixes, hexes & bosses (Original: native Run Tracker)",         modes = M3, defaultMode = "minimal",  boxes = { "RunObjectives" } },
+	{ key = "LootPanel",       label = "Loot & Drops (0.8.10)",        desc = "Stars, Sets, Upgrades, ground sacks, chests, and run gold",             modes = M3, defaultMode = "minimal",  boxes = { "LootPanel" },                 azsParts = { "loot" } },
+	{ key = "RunObjectives",   label = "Objectives, Elites & Lairs",   desc = "2 tabs: Affixes/Hexes/Bosses & Elite Spawn Timer + Lairs",              modes = M3, defaultMode = "minimal",  boxes = { "RunObjectives" } },
 	{ key = "HolidayCurrency", label = "Holiday Event Currency",       desc = "Tracks active seasonal festival currency collected during the run",     modes = M2, defaultMode = "minimal",  boxes = { "HolidayCurrency" } },
-	{ key = "EliteTimer",      label = "Elite Spawn Timer",            desc = "Tracks elite wave countdowns and Lair Guardian respawns",               modes = M2, defaultMode = "minimal",  boxes = { "EliteTimer" } },
 	{ key = "DamageFeed",      label = "Damage Numbers",               desc = "Minimal: side feed · Original: WoW floating combat text",               modes = M3, defaultMode = "minimal",  boxes = { "DamageNormal", "DamageCrit" } },
 	{ key = "Nameplates",      label = "Enemy Health (Nameplates)",    desc = "Minimal: ARPG bars + HP + 4 tiers (Normal/Elite/Lair/Objective)",     modes = M3, defaultMode = "minimal" },
 	{ key = "Compass",         label = "360° Compass",                 desc = "Radar for chests, lairs, portals, totems, and downed allies",           modes = M2, defaultMode = "minimal",  boxes = { "Compass" } },
@@ -213,10 +212,9 @@ NS.BOX_ORDER = {
 	{ key = "StatsPanel",      label = "Stats Panel",            short = "Stats"    },
 	{ key = "MeterPanel",      label = "Damage Meter (5 Tabs)",  short = "Damage"   },
 	{ key = "LootPanel",       label = "Loot & Drops",           short = "Loot"     },
-	{ key = "RunObjectives",   label = "Affixes & Bosses",       short = "Affixes"  },
+	{ key = "RunObjectives",   label = "Objectives & Elites",    short = "Obj/El"   },
 	{ key = "HolidayCurrency", label = "Holiday Currency",       short = "Holiday"  },
 	{ key = "Minimap",         label = "Minimap",                short = "Minimap"  },
-	{ key = "EliteTimer",      label = "Elite Spawn Timer",      short = "Elites"   },
 	{ key = "DamageNormal",    label = "Normal Damage (Left)",   short = "Dmg L"    },
 	{ key = "DamageCrit",      label = "Crit Damage (Right)",    short = "Dmg R"    },
 	{ key = "Compass",         label = "360 Compass",            short = "Compass"  },
@@ -240,14 +238,17 @@ NS.DEFAULTS = {
 	hideMinimap = false, hideChat = true, showWorldPins = true, showSideDamage = true,
 	xpBarSpacing = 12,
 	meterTab = 1,
+	objectivesTab = 1,
 	moduleModes = defaultModes,
-	banner  = { playHorn = true },
-	hud     = { cdStyle = "curtain", showCdNumbers = true, hideShortGCD = false },
+	banner     = { playHorn = true },
+	hud        = { cdStyle = "curtain", showCdNumbers = true, hideShortGCD = false },
 	loot    = { filterMode = "armor", minQuality = 0, equipOnly = false, upgradesOnly = false, hideWhenEmpty = false, keepNativeLoot = false },
 	minimap = { showZoneName = true, showElites = true },
 	plates  = { enabled = true, sizeMode = 2, showNormalNames = false, colorRarityNames = true },
 	compass = { enabled = true, radius = 152, onlyOffscreen = true, showChests = true, showLairs = true, showPortalsTotems = true, showDowned = true, showBosses = true },
 	hiddenBoxes = {},
+	presets = {},
+	activePreset = nil,
 	boxes = {
 		TopBar          = Box("TOP",         0,    -4,   0.95, 1160, 42,  0.00),
 		EventBanner     = Box("TOP",         0,    -156, 0.96, 440,  40,  0.00),
@@ -257,13 +258,12 @@ NS.DEFAULTS = {
 		ClassExtra      = Box("BOTTOM",      298,  104,  0.96, 46,   46,  0.00),
 		SummonTracker   = Box("BOTTOM",      -298, 104,  0.96, 212,  36,  0.00),
 		StoredBadge     = Box("BOTTOM",      0,    260,  0.95, 236,  40,  0.00),
-		StatsPanel      = Box("LEFT",        8,    -30,  0.92, 212,  288, 0.00),
+		StatsPanel      = Box("LEFT",        8,    -30,  0.92, 212,  304, 0.00),
 		MeterPanel      = Box("RIGHT",       -8,   20,   0.92, 262,  234, 0.00),
 		LootPanel       = Box("BOTTOMRIGHT", -10,  22,   0.92, 246,  208, 0.00),
-		RunObjectives   = Box("TOPRIGHT",    -12,  -54,  0.92, 226,  148, 0.00),
-		HolidayCurrency = Box("TOPRIGHT",    -12,  -208, 0.92, 174,  30,  0.00),
+		RunObjectives   = Box("TOPRIGHT",    -12,  -54,  0.92, 242,  174, 0.00),
+		HolidayCurrency = Box("TOPRIGHT",    -12,  -234, 0.92, 174,  30,  0.00),
 		Minimap         = Box("TOPLEFT",     10,   -54,  0.95, 176,  176, 0.00),
-		EliteTimer      = Box("TOPLEFT",     10,   -238, 0.92, 236,  138, 0.00),
 		DamageNormal    = Box("CENTER",      -215, 20,   0.95, 150,  140, 0.00),
 		DamageCrit      = Box("CENTER",      215,  20,   0.95, 165,  155, 0.00),
 		Compass         = Box("CENTER",      0,    10,   1.00, 320,  320, 0.00),

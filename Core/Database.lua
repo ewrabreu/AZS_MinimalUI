@@ -216,6 +216,52 @@ function NS.InitializeDB()
 		if prev < 44 then
 			if not (NS.THEMES and NS.THEMES[DB.theme]) then DB.theme = "classic" end
 		end
+		if prev < 47 then
+			boxes.EliteTimer = nil
+			if DB.moduleModes then DB.moduleModes.EliteTimer = nil end
+			if boxes.RunObjectives then
+				boxes.RunObjectives.width = max(boxes.RunObjectives.width or 0, 242)
+				boxes.RunObjectives.height = max(boxes.RunObjectives.height or 0, 174)
+			end
+		end
+		if prev < 50 then
+			boxes.AuraCooldownsBeta, boxes.DKCheatDeathDebug = nil, nil
+			DB.auraBeta = nil
+			if DB.moduleModes then
+				DB.moduleModes.AuraCooldownsBeta = nil
+				DB.moduleModes.DKCheatDeathDebug = nil
+			end
+			if DB.hiddenBoxes then
+				DB.hiddenBoxes.AuraCooldownsBeta = nil
+				DB.hiddenBoxes.DKCheatDeathDebug = nil
+			end
+		end
+		if prev < 51 then
+			boxes.CardCalc, boxes.DeathRecap = nil, nil
+			DB.deathRecap = nil
+			if DB.moduleModes then
+				DB.moduleModes.CardCalc = nil
+				DB.moduleModes.DeathRecap = nil
+			end
+			if DB.hiddenBoxes then
+				DB.hiddenBoxes.CardCalc = nil
+				DB.hiddenBoxes.DeathRecap = nil
+			end
+		end
+		if prev < 52 then
+			DB.seededBuiltinPresets = nil
+			if type(DB.presets) == "table" then
+				for k, v in pairs(DB.presets) do
+					if type(v) == "table" and v.builtin then
+						DB.presets[k] = nil
+						if DB.activePreset == k then DB.activePreset = nil end
+					end
+				end
+			end
+		end
+		if prev < 53 then
+			if boxes.StatsPanel then boxes.StatsPanel.height = max(boxes.StatsPanel.height or 0, 304) end
+		end
 		DB.layoutVersion = NS.LAYOUT_VERSION
 	end
 	NS.SyncLegacyFlagsFromModules()
@@ -224,7 +270,10 @@ function NS.InitializeDB()
 end
 
 function NS.ResetAllToDefaults()
+	local savedPresets = (NS.DB and type(NS.DB.presets) == "table") and NS.DeepCopy(NS.DB.presets) or {}
 	_G.AZS_MinimalUI_DB = NS.CopyDefaults(NS.DEFAULTS, {})
+	_G.AZS_MinimalUI_DB.presets = savedPresets
+	_G.AZS_MinimalUI_DB.activePreset = nil
 	NS.DB = _G.AZS_MinimalUI_DB
 	NS.SyncLegacyFlagsFromModules()
 	if NS.ApplyTheme then NS.ApplyTheme(NS.DB.theme, true) end

@@ -1,8 +1,17 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
 local max, tonumber, type, pcall = math.max, tonumber, type, pcall
-local fmt = string.format
-local COLORS, SetText, ResolveIcon, L = NS.COLORS, NS.SetText, NS.ResolveIcon, NS.L
+local fmt, lower = string.format, string.lower
+local COLORS, Clamp, SetText, ResolveIcon, L = NS.COLORS, NS.Clamp, NS.SetText, NS.ResolveIcon, NS.L
+
+local DISPEL_COLORS = {
+	magic   = { 0.20, 0.62, 1.00, 1.00 },
+	curse   = { 0.74, 0.24, 1.00, 1.00 },
+	disease = { 0.78, 0.52, 0.16, 1.00 },
+	poison  = { 0.18, 0.86, 0.30, 1.00 },
+	enrage  = { 1.00, 0.24, 0.24, 1.00 },
+}
+local DISPEL_DEFAULT = { 0.24, 0.22, 0.18, 0.85 }
 
 local BossContainer = CreateFrame("Frame", "AZS_MinUI_BossBar", UIParent)
 NS.RegisterMovableBox("BossBar", "Boss Bars", BossContainer)
@@ -65,10 +74,12 @@ for i = 1, 3 do
 	local debuffs = {}
 	for d = 1, 5 do
 		local df = CreateFrame("Frame", nil, overlay)
-		df:SetSize(16, 16)
-		df:SetPoint("LEFT", bar, "RIGHT", 8 + (d - 1) * 19, 0)
+		df:SetSize(18, 18)
+		df:SetPoint("LEFT", bar, "RIGHT", 8 + (d - 1) * 20, 0)
+		NS.ApplyFlatBackdrop(df, { 0.04, 0.04, 0.05, 0.90 }, DISPEL_DEFAULT)
 		df.tex = df:CreateTexture(nil, "ARTWORK")
-		df.tex:SetAllPoints()
+		df.tex:SetPoint("TOPLEFT", df, "TOPLEFT", 1, -1)
+		df.tex:SetPoint("BOTTOMRIGHT", df, "BOTTOMRIGHT", -1, 1)
 		df.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		df:Hide()
 		debuffs[d] = df
@@ -194,10 +205,11 @@ function Mod.Update(ctx)
 			local isBig = BossIsBig[i]
 			ApplyRowSize(row, i, isBig)
 
-			local hp = tonumber(b.hp) or 0
-			local hpm = max(1, tonumber(b.hpm) or 1)
-			row.bar:SetMinMaxValues(0, hpm)
-			row.bar:SetValue(hp)
+			local hp = tonumber(b.rawHp) or tonumber(b.hp) or 0
+			local hpm = max(1, tonumber(b.rawHpm) or tonumber(b.hpm) or 1)
+			local pct = Clamp((hp / hpm) * 100, 0, 100)
+			row.bar:SetMinMaxValues(0, 100)
+			row.bar:SetValue(pct)
 
 			local enraged = (b.enraged == true) or (tonumber(b.state) == 1)
 			local state = enraged and 4 or (isBig and 3 or (isGuard and 2 or 1))
@@ -230,7 +242,7 @@ function Mod.Update(ctx)
 			if row._badgeTex ~= badgeTex then row._badgeTex = badgeTex; row.badge:SetTexture(badgeTex) end
 			local nameCol = isBig and "|cffffdc70" or (isGuard and "|cffff9a2e" or "|cffff8c1a")
 			SetText(row.nameText, (enraged and ("|cffff3333" .. L["[ENRAGE] "] .. "|r") or "") .. nameCol .. (b.name or L["Boss"]) .. "|r")
-			SetText(row.hpText, fmt("%s (%.0f%%)", NS.FormatNumber(hp), (hp / hpm) * 100))
+			SetText(row.hpText, fmt("%s (%.0f%%)", NS.FormatNumber(hp), pct))
 
 			local dbs = b.debuffs
 			if not dbs and b.id and type(_G.AZS_GetDebuffs) == "function" then
@@ -243,6 +255,12 @@ function Mod.Update(ctx)
 				if di then
 					local tex = ResolveIcon(di.icon, di.spell)
 					if df._tex ~= tex then df._tex = tex; df.tex:SetTexture(tex) end
+					local dispKey = (type(di.dispel) == "string" and di.dispel ~= "") and lower(di.dispel) or ""
+					if df._dispel ~= dispKey then
+						df._dispel = dispKey
+						local dc = DISPEL_COLORS[dispKey] or DISPEL_DEFAULT
+						df:SetBackdropBorderColor(dc[1], dc[2], dc[3], dc[4])
+					end
 					df:Show()
 				else
 					df:Hide()

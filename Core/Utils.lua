@@ -122,15 +122,28 @@ function NS.SetNoWrap(fs, h)
 	if fs.SetWordWrap then fs:SetWordWrap(false) end
 end
 
+local SHORT_TIERS = {
+	{ 1e33, "Dc" }, { 1e30, "No" }, { 1e27, "Oc" }, { 1e24, "Sp" }, { 1e21, "Sx" },
+	{ 1e18, "Qi" }, { 1e15, "Qa" }, { 1e12, "T"  }, { 1e9,  "B"  }, { 1e6,  "M"  },
+}
 function NS.FormatNumber(n)
 	n = tonumber(n) or 0
-	if n >= 1e18 then return fmt("%.2fQi", n / 1e18)
-	elseif n >= 1e15 then return fmt("%.2fQa", n / 1e15)
-	elseif n >= 1e12 then return fmt("%.2fT", n / 1e12)
-	elseif n >= 1e9 then return fmt("%.2fB", n / 1e9)
-	elseif n >= 1e6 then return fmt("%.2fM", n / 1e6)
-	elseif n >= 1e3 then return fmt("%.1fK", n / 1e3)
-	else return fmt("%.0f", n) end
+	local neg = n < 0
+	if neg then n = -n end
+	for i = 1, #SHORT_TIERS do
+		local t = SHORT_TIERS[i]
+		if n >= t[1] then
+			local v = n / t[1]
+			local s = (v < 9.995 and fmt("%.2f%s", v, t[2])) or (v < 99.95 and fmt("%.1f%s", v, t[2])) or fmt("%.0f%s", v, t[2])
+			return neg and ("-" .. s) or s
+		end
+	end
+	if n >= 1e3 then
+		local s = fmt("%.1fK", n / 1e3)
+		return neg and ("-" .. s) or s
+	end
+	local s = fmt("%.0f", n)
+	return neg and ("-" .. s) or s
 end
 
 function NS.FormatTime(sec)

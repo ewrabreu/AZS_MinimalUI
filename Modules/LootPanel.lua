@@ -167,7 +167,7 @@ local function RecordAzsItem(f, sourceTag, bagId, onGround)
 	if slotName ~= "" then subParts[#subParts + 1] = slotName elseif what ~= "" then subParts[#subParts + 1] = what end
 	if ilvl > 0 then subParts[#subParts + 1] = "iLvl " .. ilvl end
 	if setName then subParts[#subParts + 1] = setName end
-	local slotLabel = (#subParts > 0) and tconcat(subParts, " · ") or "0.8.0 Gear"
+	local slotLabel = (#subParts > 0) and tconcat(subParts, " · ") or "0.8.10 Gear"
 	local dedupKey = bagId and ("bag:" .. tostring(bagId)) or ("azs:" .. name .. ":" .. ilvl .. ":" .. stats)
 
 	for idx = 1, #DropHistory do
@@ -397,7 +397,7 @@ local GoldPill   = MakeStatPill(164, -12, NS.COLORS.title)
 
 local EmptyHint = NS.CreateFontText(LootPanel, -2, "CENTER")
 EmptyHint:SetPoint("CENTER", LootPanel, "CENTER", 0, -24)
-EmptyHint:SetText("|cff6e7c91Waiting for 0.8.0 drops...|r")
+EmptyHint:SetText("|cff6e7c91" .. L["Waiting for 0.8.10 drops..."] .. "|r")
 
 local DropRows = {}
 local function OnDropRowEnter(self)
@@ -659,7 +659,7 @@ function Mod.Update(ctx)
 	SetText(GoldPill.txt, fmt("|cffb0bccdG:|r |cffffd700%s|r", NS.FormatNumber(displayGold)))
 	SetText(LootPanel.countTxt, fmt("|cff94a3b8%d %s|r", matchedTotalQty, upgradesOnly and "upgrades" or (filterMode == "armor" and "armor" or "drops")))
 	if #Filtered == 0 then
-		SetText(EmptyHint, upgradesOnly and ("|cff6e7c91" .. L["Waiting for upgrade drops..."] .. "|r") or ("|cff6e7c91" .. L["Waiting for 0.8.0 drops..."] .. "|r"))
+		SetText(EmptyHint, upgradesOnly and ("|cff6e7c91" .. L["Waiting for upgrade drops..."] .. "|r") or ("|cff6e7c91" .. L["Waiting for 0.8.10 drops..."] .. "|r"))
 		EmptyHint:Show()
 	else
 		EmptyHint:Hide()

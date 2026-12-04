@@ -544,7 +544,8 @@ function Mod.Update(ctx)
 				row.bar:SetStatusBarColor(r, g, b, e.isMe and 1.0 or 0.85)
 				row.bar:SetValue(Clamp((val / barDenom) * 100, 0, 100))
 			else
-				local icon = GetSpellIcon(e.spell)
+				local iconId = (tonumber(e.iconSpell) or 0) > 0 and e.iconSpell or e.spell
+				local icon = GetSpellIcon(iconId)
 				if row._icon ~= icon then row._icon = icon; row.icon:SetTexture(icon) end
 				row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 				SetText(row.name, e.name or "Skill")

@@ -6,7 +6,7 @@ local GetTime, SendAddonMessage, lower = GetTime, SendAddonMessage, string.lower
 local UPDATE_ORDER = {
 	"TopBar", "EventBanner", "BossBar", "TargetFrame", "PlayerHUD", "ClassExtra", "SummonTracker",
 	"StoredBadge", "StatsPanel", "MeterPanel", "LootPanel", "RunObjectives",
-	"HolidayCurrency", "Minimap", "EliteTimer", "Nameplates",
+	"HolidayCurrency", "Minimap", "Nameplates",
 }
 local SharedCtx, tickId = {}, 0
 
@@ -55,6 +55,12 @@ SlashCmdList["AZSMINIMALUI"] = function(msg)
 		if NS.ApplyLanguage then NS.ApplyLanguage("zhCN") end
 	elseif msg == "auto" then
 		if NS.ApplyLanguage then NS.ApplyLanguage("auto") end
+	elseif msg == "preset" or msg == "presets" or msg == "profile" or msg == "profiles" then
+		if NS.OpenPresetsTab then NS.OpenPresetsTab() end
+	elseif msg == "export" then
+		if NS.OpenPresetExport then NS.OpenPresetExport(nil) end
+	elseif msg == "import" then
+		if NS.OpenPresetImport then NS.OpenPresetImport() end
 	elseif string.sub(msg, 1, 6) == "theme " then
 		local t = string.sub(msg, 7)
 		if t == "bc" or t == "burning crusade" then t = "tbc"
@@ -73,7 +79,7 @@ MainDriver:RegisterEvent("PLAYER_LOGIN")
 MainDriver:RegisterEvent("PLAYER_ENTERING_WORLD")
 MainDriver:RegisterEvent("PLAYER_REGEN_ENABLED")
 
-local elapsedAccum, fastAccum, suppressSweepAccum, postLoginSuppress = 0, 0, 0, 0
+local elapsedAccum, fastAccum, plateAccum, suppressSweepAccum, postLoginSuppress = 0, 0, 0, 0, 0
 
 MainDriver:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" then
@@ -111,12 +117,13 @@ MainDriver:SetScript("OnUpdate", function(_, elapsed)
 	if not NS.DB then return end
 	elapsedAccum = elapsedAccum + elapsed
 	fastAccum = fastAccum + elapsed
+	plateAccum = plateAccum + elapsed
 	suppressSweepAccum = suppressSweepAccum + elapsed
 	if postLoginSuppress > 0 then
 		postLoginSuppress = postLoginSuppress - elapsed
 		if postLoginSuppress <= 0 then NS.SuppressNativeAndBlizzardUI() end
 	end
-	if suppressSweepAccum >= 1.0 then
+	if suppressSweepAccum >= 2.5 then
 		suppressSweepAccum = 0
 		if NS.ScanAndSuppressAZSUIFrames then NS.ScanAndSuppressAZSUIFrames(false) end
 	end
@@ -124,10 +131,14 @@ MainDriver:SetScript("OnUpdate", function(_, elapsed)
 		fastAccum = 0
 		local M = NS.Modules
 		if M.DamageFeed then M.DamageFeed.UpdateFast() end
-		if M.Nameplates then M.Nameplates.ScanAndUpdate() end
 		if M.WorldPins and (GetTime() - (M.WorldPins.lastProjectedTime or 0)) > 0.25 then
 			M.WorldPins.UpdateWorldProjection()
 		end
+	end
+	if plateAccum >= 0.05 then
+		plateAccum = 0
+		local M = NS.Modules
+		if M.Nameplates then M.Nameplates.ScanAndUpdate() end
 	end
 	if elapsedAccum >= 0.10 then
 		elapsedAccum = 0

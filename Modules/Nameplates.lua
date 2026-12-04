@@ -1,9 +1,36 @@
 local _, NS = ...
 if type(NS) ~= "table" then NS = _G.AZS_MinimalUI_NS end
-local floor, max, tonumber, tostring, type, pairs, pcall = math.floor, math.max, tonumber, tostring, type, pairs, pcall
-local lower, find = string.lower, string.find
-local GetTime, WorldFrame = GetTime, WorldFrame
-local COLORS, Wipe, SetText, FormatNumber = NS.COLORS, NS.Wipe, NS.SetText, NS.FormatNumber
+local floor, max, tonumber, tostring, type, pairs, next, pcall = math.floor, math.max, tonumber, tostring, type, pairs, next, pcall
+local lower, find, sub = string.lower, string.find, string.sub
+local GetTime, WorldFrame, UnitGUID = GetTime, WorldFrame, UnitGUID
+local COLORS, Wipe, SetText, FormatNumber, ResolveIcon = NS.COLORS, NS.Wipe, NS.SetText, NS.FormatNumber, NS.ResolveIcon
+local TOMB_FALLBACK_ICON = "Interface\\Icons\\Spell_Frost_ChillingBlast"
+
+local PlateUnits = {}
+local PlateUnitDriver = CreateFrame("Frame")
+PlateUnitDriver._azsMinUI = true
+pcall(PlateUnitDriver.RegisterEvent, PlateUnitDriver, "NAME_PLATE_UNIT_ADDED")
+pcall(PlateUnitDriver.RegisterEvent, PlateUnitDriver, "NAME_PLATE_UNIT_REMOVED")
+PlateUnitDriver:SetScript("OnEvent", function(_, event, unit)
+	if not unit or type(_G.C_NamePlate) ~= "table" or type(_G.C_NamePlate.GetNamePlateForUnit) ~= "function" then return end
+	local ok, p = pcall(_G.C_NamePlate.GetNamePlateForUnit, unit)
+	if not (ok and p) then return end
+	if event == "NAME_PLATE_UNIT_ADDED" then
+		PlateUnits[p] = unit
+	elseif event == "NAME_PLATE_UNIT_REMOVED" then
+		PlateUnits[p] = nil
+	end
+end)
+
+local function GetPlateTombRow(plate, tombs)
+	if not (tombs and type(tombs.rows) == "table" and next(tombs.rows)) then return nil end
+	local unit = PlateUnits[plate] or plate.namePlateUnitToken or plate.unit
+	local guid = unit and UnitGUID(unit)
+	if not guid or #guid < 6 then return nil end
+	local id = tonumber(sub(guid, -6), 16)
+	if not id then return nil end
+	return tombs.rows[id] or tombs.rows[tostring(id)]
+end
 
 local TEX_BAR        = NS.OwnMedia("hp_sym_bar")
 local TEX_BAR_OBJ    = NS.OwnMedia("hp_sym_bar_obj")
@@ -333,6 +360,25 @@ local function UpdateSkinnedPlate(plate)
 	else
 		d.nameLabel:Hide()
 	end
+
+	-- 0.8.10: DK Frost Tomb stacks badge (AZS_TOMBS)
+	local tombs = _G.AZS_TOMBS
+	local tombRow = d.tombMark and GetPlateTombRow(plate, tombs)
+	if tombRow then
+		local stacks = tonumber(tombRow.stacks) or 1
+		local iconPath = (tombs.icon and tombs.icon ~= "") and ResolveIcon(tombs.icon) or TOMB_FALLBACK_ICON
+		if d.tombMark._tex ~= iconPath then d.tombMark._tex = iconPath; d.tombMark.tex:SetTexture(iconPath) end
+		SetText(d.tombMark.cnt, tostring(stacks))
+		local isFull = (tonumber(tombs.most) or 0) > 0 and stacks >= (tonumber(tombs.most) or 0)
+		if d.tombMark._full ~= isFull then
+			d.tombMark._full = isFull
+			if isFull then d.tombMark:SetBackdropBorderColor(1.00, 0.82, 0.00, 1.00)
+			else d.tombMark:SetBackdropBorderColor(0.35, 0.85, 1.00, 0.95) end
+		end
+		d.tombMark:Show()
+	elseif d.tombMark and d.tombMark:IsShown() then
+		d.tombMark:Hide()
+	end
 end
 
 local function SkinBlizzardNameplate(plate)
@@ -431,12 +477,27 @@ local function SkinBlizzardNameplate(plate)
 	nameLabel:SetFont(NS.GetFontPath(), 11, "OUTLINE")
 	nameLabel:Hide()
 
+	local tombMark = CreateFrame("Frame", nil, holder)
+	tombMark:SetSize(16, 16)
+	tombMark:SetPoint("RIGHT", holder, "LEFT", -4, 0)
+	tombMark:SetFrameLevel(txtLayer:GetFrameLevel() + 1)
+	NS.ApplyFlatBackdrop(tombMark, { 0.03, 0.06, 0.12, 0.92 }, { 0.35, 0.85, 1.00, 0.95 })
+	tombMark.tex = tombMark:CreateTexture(nil, "ARTWORK")
+	tombMark.tex:SetPoint("TOPLEFT", tombMark, "TOPLEFT", 1, -1)
+	tombMark.tex:SetPoint("BOTTOMRIGHT", tombMark, "BOTTOMRIGHT", -1, 1)
+	tombMark.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	tombMark.cnt = tombMark:CreateFontString(nil, "OVERLAY")
+	tombMark.cnt:SetPoint("BOTTOMRIGHT", tombMark, "BOTTOMRIGHT", -1, 1)
+	tombMark.cnt:SetFont(NS.GetFontPath(), 9, "OUTLINE")
+	tombMark.cnt:SetTextColor(1, 1, 1, 1)
+	tombMark:Hide()
+
 	local data = {
 		origHpBar = origHpBar, hpRegs = hpRegs, origCastBar = origCastBar,
 		origName = origName, origNameH = origNameH, origLevel = origLevel, origLevelH = origLevelH,
 		bossIcon = bossIcon, bossW = bossW, bossH = bossH, stateIcon = stateIcon, stateW = stateW, stateH = stateH,
 		nukedTextures = nukedTextures, holder = holder, glow = glow, case = case, bar = bar, hpText = hpText,
-		nameLabel = nameLabel, lastTex = TEX_BAR, isRestored = false, isNuked = false,
+		nameLabel = nameLabel, tombMark = tombMark, lastTex = TEX_BAR, isRestored = false, isNuked = false,
 	}
 	SkinnedPlates[plate] = data
 	if origHpBar.HookScript then
@@ -484,7 +545,7 @@ function Mod.ScanAndUpdate()
 	lastAppliedMode = "minimal"
 	local now = GetTime()
 	local numChildren = WorldFrame:GetNumChildren()
-	if numChildren ~= lastWorldChildrenCount or (now - lastFullScanTime) >= 0.25 then
+	if numChildren ~= lastWorldChildrenCount or (now - lastFullScanTime) >= 1.0 then
 		lastWorldChildrenCount, lastFullScanTime = numChildren, now
 		if numChildren > 0 then ScanWorldChildren() end
 	end

@@ -196,12 +196,18 @@ local NAV_PAGES = {
 	  subtitle = "Customize minimal nameplates, Elite Spawn Timer, and side damage feed.", icon = NS.Media("icon-combat") },
 	{ id = 4, label = "HUD & Damage", title = "Center HUD, Meter & Class Extras",
 	  subtitle = "Configure the 5-tab Damage/Heal meter, Center HUD, Summons, and Darkness button.", icon = NS.Media("grouprole-icons-dps") },
-	{ id = 5, label = "Loot & Drops", title = "Monster Loot, 0.8.0 Drops, Chests & Gold",
-	  subtitle = "Track 0.8.0 Stars, Sets, Upgrades, ground sacks, opened chests, and run gold.", icon = NS.Media("point_plate") },
+	{ id = 5, label = "Loot & Drops", title = "Monster Loot, 0.8.10 Drops, Chests & Gold",
+	  subtitle = "Track 0.8.10 Stars, Sets, Upgrades, ground sacks, opened chests, and run gold.", icon = NS.Media("point_plate") },
 	{ id = 6, label = "Compass & Map", title = "Minimap, 360° Compass & World Crystals",
 	  subtitle = "Configure the styled WoW minimap, 360° compass, and tracking filters.", icon = NS.Media("group-finder-eye-green") },
 	{ id = 7, section = "SYSTEM", label = "Themes & Fonts", title = "Language, Color Themes & Fonts",
 	  subtitle = "Switch language (EN / PT-BR / 中文), expansion themes, fonts & resets.", icon = NS.Media("point_crystal") },
+	{ id = 8, label = "Presets & Share", title = "Presets, Export & Import",
+	  subtitle = "Save UI layouts locally and export a code string to share with friends.", icon = "Interface\\Icons\\INV_Scroll_03",
+	  badgeFn = function()
+		local list = NS.ListPresets and NS.ListPresets() or {}
+		return fmt("|cff76e8d6%d|r", #list)
+	  end },
 }
 
 EnsureEditorBuilt = function()
@@ -648,7 +654,7 @@ EnsureEditorBuilt = function()
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(490)
+		local wrap, P = CreateScrollablePage(488)
 		AddActionBtn(P, 0, 0, 498, 32,
 			function()
 				return NS.DB.locked
@@ -690,7 +696,7 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddSliderRow(P, 0, -214, 498,
+		AddSliderRow(P, 0, -216, 498,
 			function() return EditorUI.selectedBoxIdx == 0 and "|cffe2e8f0Global Scale (All Boxes)|r" or ("|cff00ffccScale:|r " .. BOX_ORDER[EditorUI.selectedBoxIdx].label) end,
 			0.55, 1.80, 0.05,
 			function()
@@ -704,7 +710,7 @@ EnsureEditorBuilt = function()
 			end,
 			function(v) return fmt("%.0f%%", v * 100) end)
 
-		AddSliderRow(P, 0, -270, 498,
+		AddSliderRow(P, 0, -272, 498,
 			function()
 				if EditorUI.selectedBoxIdx == 0 then return "|cffe2e8f0Background & Border Opacity (Global)|r" end
 				local info = BOX_ORDER[EditorUI.selectedBoxIdx]
@@ -734,7 +740,7 @@ EnsureEditorBuilt = function()
 			function(v) return fmt("%.0f%%", v * 100) end)
 
 		local fineCard = CreateFrame("Frame", nil, P)
-		fineCard:SetSize(498, 84); fineCard:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -326); ApplyCardPanel(fineCard)
+		fineCard:SetSize(498, 84); fineCard:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -328); ApplyCardPanel(fineCard)
 		local fineTitle = NS.CreateFontText(fineCard, -1, "LEFT"); fineTitle:SetPoint("TOPLEFT", fineCard, "TOPLEFT", 11, -8)
 		local coordTxt  = NS.CreateFontText(fineCard, -2, "LEFT"); coordTxt:SetPoint("TOPLEFT", fineCard, "TOPLEFT", 11, -27)
 		local hintShift = NS.CreateFontText(fineCard, -3, "LEFT"); hintShift:SetPoint("BOTTOMLEFT", fineCard, "BOTTOMLEFT", 11, 8)
@@ -819,15 +825,15 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddActionBtn(P, 0, -418, 245, 28, function() return "|cffffcc55" .. L["Reset All Positions"] .. "|r" end, function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
-		AddActionBtn(P, 253, -418, 245, 28, function() return "|cffff6b6b" .. L["Reset Entire UI (Default)"] .. "|r" end, ResetEntireUI, "red")
-		local tip = NS.CreateFontText(P, -3, "CENTER"); tip:SetPoint("TOP", P, "TOP", 0, -454)
+		AddActionBtn(P, 0, -420, 245, 28, function() return "|cffffcc55" .. L["Reset All Positions"] .. "|r" end, function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
+		AddActionBtn(P, 253, -420, 245, 28, function() return "|cffff6b6b" .. L["Reset Entire UI (Default)"] .. "|r" end, ResetEntireUI, "red")
+		local tip = NS.CreateFontText(P, -3, "CENTER"); tip:SetPoint("TOP", P, "TOP", 0, -456)
 		tip:SetText("|cff8492a6Tip: While unlocked, pull the |cffffea89↘|r corner or |cffffea89Scroll|r over any box to resize!|r")
 		EditorUI.pageWrappers[2] = wrap
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(450)
+		local wrap, P = CreateScrollablePage(470)
 		AddSectionLabel(P, 2, 0, "Enemy Health Nameplates")
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.Nameplates, true)
 		AddDBChoice(P, 0, -58, 498, "Minimal Bar Size",
@@ -836,18 +842,20 @@ EnsureEditorBuilt = function()
 		AddDBToggle(P, 0, -132, 498, "Show Name on Normal Monsters", "plates", "showNormalNames", false, UpdatePlates)
 		AddSectionLabel(P, 2, -176, "Damage Numbers (Side Feed vs Floating)")
 		AddModuleModeCard(P, 0, -194, 498, NS.MODULE_BY_KEY.DamageFeed, true)
-		AddSectionLabel(P, 2, -240, "Elite Spawn Timer & Lair Guardians")
-		AddModuleModeCard(P, 0, -258, 498, NS.MODULE_BY_KEY.EliteTimer, true)
-		AddSectionLabel(P, 2, -304, "Run Objectives (Affixes, Hexes, Keys & Bosses)")
-		AddModuleModeCard(P, 0, -322, 498, NS.MODULE_BY_KEY.RunObjectives, true)
-		AddSectionLabel(P, 2, -368, "Event Banner & Boss Horn")
-		AddModuleModeCard(P, 0, -386, 498, NS.MODULE_BY_KEY.EventBanner, true)
-		AddDBToggle(P, 0, -424, 498, "Play Boss Spawn Horn Audio", "banner", "playHorn", true)
+		AddSectionLabel(P, 2, -240, "Run Objectives, Elites & Lairs (2 Tabs)")
+		AddModuleModeCard(P, 0, -258, 498, NS.MODULE_BY_KEY.RunObjectives, true)
+		AddChoiceRow(P, 0, -298, 498, "Objectives Tab",
+			{ { label = "Bosses", value = 1 }, { label = "Elites & Lairs", value = 2 } },
+			function() return (NS.DB and NS.DB.objectivesTab) or 1 end,
+			function(v) NS.DB.objectivesTab = v; UpdateHUD() end)
+		AddSectionLabel(P, 2, -342, "Event Banner & Boss Horn")
+		AddModuleModeCard(P, 0, -360, 498, NS.MODULE_BY_KEY.EventBanner, true)
+		AddDBToggle(P, 0, -398, 498, "Play Boss Spawn Horn Audio", "banner", "playHorn", true)
 		EditorUI.pageWrappers[3] = wrap
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(540)
+		local wrap, P = CreateScrollablePage(516)
 		AddSectionLabel(P, 2, 0, "Damage & Heal Meter (5 Tabs)")
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.MeterPanel, true)
 		AddChoiceRow(P, 0, -58, 498, "Active Tab",
@@ -867,15 +875,15 @@ EnsureEditorBuilt = function()
 		AddModuleModeCard(P, 0, -316, 498, NS.MODULE_BY_KEY.SummonTracker, true)
 		AddModuleModeCard(P, 0, -356, 498, NS.MODULE_BY_KEY.ClassExtra, true)
 		AddModuleModeCard(P, 0, -396, 498, NS.MODULE_BY_KEY.HolidayCurrency, true)
-		AddInfoCard(P, -440, 86, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
+		AddInfoCard(P, -438, 60, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
 			"|cff00ffccAuto-Hiding Modular HUD:|r\n"
-			.. "• |cffffffffTarget Frame|r, |cffffffffPets & Totems|r, |cffffffffClass Extra|r, and |cffffffffHoliday Currency|r auto-hide when inactive to keep 90% of your screen clean.")
+			.. "• Target, Summons, Class Extra & Holiday panels auto-hide whenever inactive.")
 		EditorUI.pageWrappers[4] = wrap
 	end
 
 	do
 		local wrap, P = CreateScrollablePage(430)
-		AddSectionLabel(P, 2, 0, "Run Loot & Drops Panel (v0.8.0)")
+		AddSectionLabel(P, 2, 0, "Run Loot & Drops Panel (v0.8.10)")
 		AddModuleModeCard(P, 0, -18, 498, NS.MODULE_BY_KEY.LootPanel, true)
 		AddDBChoice(P, 0, -58, 498, "Minimum Drop Quality",
 			{ { label = "All", value = 0 }, { label = "Green+", value = 2 }, { label = "Blue+", value = 3 }, { label = "Epic+", value = 4 } },
@@ -883,14 +891,14 @@ EnsureEditorBuilt = function()
 		AddDBChoice(P, 0, -96, 498, "Drop Filter",
 			{ { label = "Armor", value = "armor" }, { label = "Armor+Wpn", value = "gear" }, { label = "Gear+Jewel", value = "equip" }, { label = "All", value = "all" } },
 			"loot", "filterMode", "armor", UpdateHUD)
-		AddDBToggle(P, 0, -134, 498, "Show Upgrades Only (0.8.0 ▲UP / Ground Sacks)", "loot", "upgradesOnly", false, UpdateHUD)
+		AddDBToggle(P, 0, -134, 498, "Show Upgrades Only (0.8.10 ▲UP / Ground Sacks)", "loot", "upgradesOnly", false, UpdateHUD)
 		AddDBToggle(P, 0, -170, 498, "Auto-hide panel when there is no loot", "loot", "hideWhenEmpty", false, UpdateHUD)
 		AddDBToggle(P, 0, -206, 498, "Also keep native Game Loot HUD (AZS) visible", "loot", "keepNativeLoot", false,
 			function() if NS.SuppressNativeAndBlizzardUI then NS.SuppressNativeAndBlizzardUI() end; UpdateHUD() end)
 		AddActionBtn(P, 0, -250, 498, 32, function() return "|cffffcc55" .. L["Reset Session Drops, Chests & Gold History"] .. "|r" end,
 			function() if NS.Modules.LootPanel then NS.Modules.LootPanel.Reset() end; UpdateHUD() end, "gold")
 		AddInfoCard(P, -294, 78, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 },
-			"|cff00ffcc0.8.0 Loot Mechanics:|r Displays Star tiers (|cffffea89★|r), Set items (|cff33ff66SET|r), Upgrades (|cff55ff88▲UP|r), Greater Affixes, and nearby |cff76e8d6[GROUND]|r loot sacks. Click any |cff76e8d6[GROUND]|r row to pick it up, hover for full affix stats, or |cffffea89Shift+Click|r to link in chat.")
+			"|cff00ffcc0.8.10 Loot Mechanics:|r Displays Star tiers (|cffffea89★|r), Set items (|cff33ff66SET|r), Upgrades (|cff55ff88▲UP|r), Greater Affixes, and nearby |cff76e8d6[GROUND]|r loot sacks. Click any |cff76e8d6[GROUND]|r row to pick it up, hover for full affix stats, or |cffffea89Shift+Click|r to link in chat.")
 		EditorUI.pageWrappers[5] = wrap
 	end
 
@@ -1059,6 +1067,399 @@ EnsureEditorBuilt = function()
 		AddActionBtn(P, 0, afterFontY - 222, 498, 30, function() return "|cffff6b6b" .. L["Restore All Default Settings"] .. "|r" end, ResetEntireUI, "red")
 		EditorUI.pageWrappers[7] = wrap
 	end
+
+	-- ============================================================================
+	-- Preset Export / Import Modal Popup (Copy-Paste String Sharing)
+	-- ============================================================================
+	local PresetModal = CreateFrame("Frame", "AZS_MinUI_PresetModal", UIParent)
+	PresetModal._azsMinUI = true
+	PresetModal:SetSize(514, 336)
+	PresetModal:SetPoint("CENTER", UIParent, "CENTER", 0, 24)
+	PresetModal:SetFrameStrata("FULLSCREEN_DIALOG")
+	PresetModal:SetToplevel(true)
+	PresetModal:SetMovable(true)
+	PresetModal:SetClampedToScreen(true)
+	PresetModal:EnableMouse(true)
+	PresetModal:RegisterForDrag("LeftButton")
+	PresetModal:SetScript("OnDragStart", PresetModal.StartMoving)
+	PresetModal:SetScript("OnDragStop", PresetModal.StopMovingOrSizing)
+	ApplyCardPanel(PresetModal, THEME.winBg, THEME.winBorder)
+	PresetModal:Hide()
+	if type(_G.UISpecialFrames) == "table" then
+		local foundModal = false
+		for i = 1, #_G.UISpecialFrames do if _G.UISpecialFrames[i] == "AZS_MinUI_PresetModal" then foundModal = true; break end end
+		if not foundModal then _G.UISpecialFrames[#_G.UISpecialFrames + 1] = "AZS_MinUI_PresetModal" end
+	end
+
+	local pmTopGlow = PresetModal:CreateTexture(nil, "OVERLAY")
+	pmTopGlow:SetTexture(blank); pmTopGlow:SetVertexColor(THEME.teal[1], THEME.teal[2], THEME.teal[3], 0.90); pmTopGlow:SetHeight(2)
+	pmTopGlow:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 1, -1); pmTopGlow:SetPoint("TOPRIGHT", PresetModal, "TOPRIGHT", -1, -1)
+
+	local pmTitle = NS.CreateFontText(PresetModal, 1, "LEFT")
+	pmTitle:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -13)
+	local pmSub = NS.CreateFontText(PresetModal, -2, "LEFT")
+	pmSub:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -32)
+	pmSub:SetPoint("RIGHT", PresetModal, "RIGHT", -48, 0)
+
+	local pmClose = CreateFrame("Button", nil, PresetModal)
+	pmClose:SetSize(26, 24); pmClose:SetPoint("TOPRIGHT", PresetModal, "TOPRIGHT", -12, -11)
+	ApplyCardPanel(pmClose, { 0.18, 0.06, 0.08, 0.92 }, { 0.75, 0.25, 0.30, 0.85 }); AttachHoverTint(pmClose)
+	pmClose.txt = NS.CreateFontText(pmClose, 0, "CENTER"); pmClose.txt:SetPoint("CENTER", 0, 0); pmClose.txt:SetText("|cffff6b6bX|r")
+	pmClose:SetScript("OnClick", function() NS.PlayUISound("igMainMenuClose"); PresetModal:Hide() end)
+
+	local pmNameRow = CreateFrame("Frame", nil, PresetModal)
+	pmNameRow:SetSize(482, 28); pmNameRow:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -54)
+	local pmNameLbl = NS.CreateFontText(pmNameRow, -1, "LEFT")
+	pmNameLbl:SetPoint("LEFT", pmNameRow, "LEFT", 0, 0)
+	local pmNameBoxBg = CreateFrame("Frame", nil, pmNameRow)
+	pmNameBoxBg:SetSize(372, 26); pmNameBoxBg:SetPoint("RIGHT", pmNameRow, "RIGHT", 0, 0)
+	ApplyCardPanel(pmNameBoxBg, { 0.03, 0.04, 0.06, 0.96 }, { 0.25, 0.32, 0.42, 0.90 })
+	local pmNameEdit = CreateFrame("EditBox", "AZS_MinUI_PresetImportName", pmNameBoxBg)
+	pmNameEdit:SetPoint("TOPLEFT", pmNameBoxBg, "TOPLEFT", 8, -3); pmNameEdit:SetPoint("BOTTOMRIGHT", pmNameBoxBg, "BOTTOMRIGHT", -8, 3)
+	pmNameEdit:SetAutoFocus(false); pmNameEdit:SetMaxLetters(28)
+	pmNameEdit:SetFontObject(ChatFontNormal)
+	pmNameEdit:SetTextColor(0.95, 0.97, 1.0, 1)
+	pmNameEdit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	local pmNameUserTyped = false
+	pmNameEdit:SetScript("OnTextChanged", function(self, isUser) if isUser then pmNameUserTyped = true end end)
+
+	local pmTextBg = CreateFrame("Frame", nil, PresetModal)
+	pmTextBg:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -88)
+	pmTextBg:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -16, 70)
+	pmTextBg:EnableMouse(true)
+	ApplyCardPanel(pmTextBg, { 0.025, 0.032, 0.048, 0.98 }, { 0.22, 0.28, 0.38, 0.90 })
+
+	local pmScroll = CreateFrame("ScrollFrame", "AZS_MinUI_PresetModalScroll", pmTextBg, "UIPanelScrollFrameTemplate")
+	pmScroll:SetPoint("TOPLEFT", pmTextBg, "TOPLEFT", 8, -8)
+	pmScroll:SetPoint("BOTTOMRIGHT", pmTextBg, "BOTTOMRIGHT", -28, 8)
+	local pmEdit = CreateFrame("EditBox", "AZS_MinUI_PresetModalEdit", pmScroll)
+	pmEdit:SetWidth(438); pmEdit:SetHeight(240)
+	pmEdit:SetMultiLine(true); pmEdit:SetAutoFocus(false); pmEdit:SetMaxLetters(0)
+	pmEdit:SetFont((FONTS and FONTS[1] and FONTS[1].path) or "Fonts\\FRIZQT__.TTF", 11, "")
+	pmEdit:SetTextColor(0.90, 0.98, 0.96, 1)
+	pmEdit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); PresetModal:Hide() end)
+	pmEdit:SetScript("OnMouseUp", function(self)
+		if pmMode == "export" then self:HighlightText() end
+	end)
+	pmScroll:SetScrollChild(pmEdit)
+	pmTextBg:SetScript("OnMouseDown", function()
+		pmEdit:SetFocus()
+		if pmMode == "export" then pmEdit:HighlightText() end
+	end)
+
+	local pmStatus = NS.CreateFontText(PresetModal, -2, "LEFT")
+	pmStatus:SetPoint("BOTTOMLEFT", PresetModal, "BOTTOMLEFT", 18, 48)
+	pmStatus:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -18, 48)
+
+	local pmMode = "export"
+	local pmFeedbackFn = nil
+
+	local function DescribeDecodeError(err)
+		if err == "empty" then return "|cff94a3b8" .. L["Paste an AZSMIN1:... code from a friend above."] .. "|r" end
+		if err == "bad_prefix" then return "|cffff6b6b" .. L["Invalid code: must start with AZSMIN1:"] .. "|r" end
+		if err == "bad_checksum" or err == "bad_length" or err == "bad_char" or err == "bad_pad" then
+			return "|cffff6b6b" .. L["Incomplete or corrupted preset code (copy the full string)."] .. "|r"
+		end
+		return "|cffff6b6b" .. L["Could not read preset code."] .. " (" .. tostring(err or "?") .. ")|r"
+	end
+
+	local function ValidateImportBox()
+		if pmMode ~= "import" then return end
+		local txt = pmEdit:GetText() or ""
+		local info, err = NS.DecodePresetString(txt)
+		if info then
+			if not pmNameUserTyped then pmNameEdit:SetText(info.name or "") end
+			pmStatus:SetText(fmt("|cff44ffaa" .. L["Valid preset: %s · Theme: %s · %d custom boxes"] .. "|r",
+				info.name or "?", info.theme or "classic", info.customBoxes or 0))
+		else
+			pmStatus:SetText(DescribeDecodeError(err))
+		end
+	end
+	pmEdit:SetScript("OnTextChanged", function()
+		if pmMode == "import" then ValidateImportBox() end
+	end)
+
+	local pmBtnSelect = CreateFrame("Button", nil, PresetModal)
+	pmBtnSelect:SetSize(236, 28); pmBtnSelect:SetPoint("BOTTOMLEFT", PresetModal, "BOTTOMLEFT", 16, 12)
+	ApplyCardPanel(pmBtnSelect, BTN_STYLES.cyan.bg, BTN_STYLES.cyan.bd); AttachHoverTint(pmBtnSelect)
+	pmBtnSelect.txt = NS.CreateFontText(pmBtnSelect, -1, "CENTER"); pmBtnSelect.txt:SetPoint("CENTER", 0, 0)
+	pmBtnSelect:SetScript("OnClick", function()
+		NS.PlayUISound("UChatScrollButton")
+		pmEdit:SetFocus(); pmEdit:HighlightText()
+	end)
+
+	local pmBtnClose2 = CreateFrame("Button", nil, PresetModal)
+	pmBtnClose2:SetSize(236, 28); pmBtnClose2:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -16, 12)
+	ApplyCardPanel(pmBtnClose2, THEME.cardBg, THEME.cardBorder); AttachHoverTint(pmBtnClose2)
+	pmBtnClose2.txt = NS.CreateFontText(pmBtnClose2, -1, "CENTER"); pmBtnClose2.txt:SetPoint("CENTER", 0, 0)
+	pmBtnClose2:SetScript("OnClick", function() NS.PlayUISound("igMainMenuClose"); PresetModal:Hide() end)
+
+	local pmBtnSaveApply = CreateFrame("Button", nil, PresetModal)
+	pmBtnSaveApply:SetSize(188, 28); pmBtnSaveApply:SetPoint("BOTTOMLEFT", PresetModal, "BOTTOMLEFT", 16, 12)
+	ApplyCardPanel(pmBtnSaveApply, BTN_STYLES.teal.bg, BTN_STYLES.teal.bd); AttachHoverTint(pmBtnSaveApply)
+	pmBtnSaveApply.txt = NS.CreateFontText(pmBtnSaveApply, -1, "CENTER"); pmBtnSaveApply.txt:SetPoint("CENTER", 0, 0)
+	pmBtnSaveApply:SetScript("OnClick", function()
+		NS.PlayUISound("UChatScrollButton")
+		local ok, res = NS.ImportPresetString(pmEdit:GetText() or "", pmNameEdit:GetText() or "", true)
+		if ok then
+			PresetModal:Hide()
+			if pmFeedbackFn then pmFeedbackFn("|cff44ffaa" .. fmt(L["Imported & saved preset: %s"], res) .. "|r") end
+			RefreshEditorControls()
+		else
+			pmStatus:SetText(DescribeDecodeError(res))
+		end
+	end)
+
+	local pmBtnApplyOnly = CreateFrame("Button", nil, PresetModal)
+	pmBtnApplyOnly:SetSize(172, 28); pmBtnApplyOnly:SetPoint("LEFT", pmBtnSaveApply, "RIGHT", 8, 0)
+	ApplyCardPanel(pmBtnApplyOnly, BTN_STYLES.gold.bg, BTN_STYLES.gold.bd); AttachHoverTint(pmBtnApplyOnly)
+	pmBtnApplyOnly.txt = NS.CreateFontText(pmBtnApplyOnly, -1, "CENTER"); pmBtnApplyOnly.txt:SetPoint("CENTER", 0, 0)
+	pmBtnApplyOnly:SetScript("OnClick", function()
+		NS.PlayUISound("UChatScrollButton")
+		local ok, res = NS.ImportPresetString(pmEdit:GetText() or "", pmNameEdit:GetText() or "", false)
+		if ok then
+			PresetModal:Hide()
+			if pmFeedbackFn then pmFeedbackFn("|cffffea89" .. fmt(L["Applied imported preset: %s"], res) .. "|r") end
+			RefreshEditorControls()
+		else
+			pmStatus:SetText(DescribeDecodeError(res))
+		end
+	end)
+
+	local pmBtnClear = CreateFrame("Button", nil, PresetModal)
+	pmBtnClear:SetSize(106, 28); pmBtnClear:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -16, 12)
+	ApplyCardPanel(pmBtnClear, BTN_STYLES.red.bg, BTN_STYLES.red.bd); AttachHoverTint(pmBtnClear)
+	pmBtnClear.txt = NS.CreateFontText(pmBtnClear, -1, "CENTER"); pmBtnClear.txt:SetPoint("CENTER", 0, 0)
+	pmBtnClear:SetScript("OnClick", function()
+		NS.PlayUISound("UChatScrollButton")
+		pmNameUserTyped = false
+		pmNameEdit:SetText("")
+		pmEdit:SetText("")
+		ValidateImportBox()
+		pmEdit:SetFocus()
+	end)
+
+	local function OpenExportModal(nameOrNil)
+		local code, pName = NS.ExportPresetString(nameOrNil)
+		if not code then return end
+		pmMode = "export"
+		ApplyCardPanel(PresetModal, THEME.winBg, THEME.winBorder)
+		pmTopGlow:SetVertexColor(THEME.teal[1], THEME.teal[2], THEME.teal[3], 0.90)
+		pmTitle:SetText("|cff00ffcc" .. L["Export Preset Code"] .. "|r")
+		pmSub:SetText("|cff9aa6b8" .. L["Press Ctrl+C to copy this string and send it to a friend."] .. "|r")
+		pmNameRow:Hide()
+		pmTextBg:ClearAllPoints()
+		pmTextBg:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -56)
+		pmTextBg:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -16, 70)
+		pmBtnSelect.txt:SetText("|cff00ffcc" .. L["Select All (Ctrl+C)"] .. "|r")
+		pmBtnClose2.txt:SetText("|cffe2e8f0" .. L["Close"] .. "|r")
+		pmBtnSelect:Show(); pmBtnClose2:Show()
+		pmBtnSaveApply:Hide(); pmBtnApplyOnly:Hide(); pmBtnClear:Hide()
+		pmEdit:SetText(code)
+		pmEdit:SetCursorPosition(0)
+		if pmScroll.UpdateScrollChildRect then pmScroll:UpdateScrollChildRect() end
+		pmStatus:SetText(fmt("|cff76e8d6" .. L["Preset: %s · %d chars · Ready to copy"] .. "|r", pName or "?", #code))
+		PresetModal:Show()
+		pmEdit:SetFocus()
+		pmEdit:HighlightText()
+	end
+
+	local function OpenImportModal()
+		pmMode = "import"
+		pmNameUserTyped = false
+		ApplyCardPanel(PresetModal, THEME.winBg, THEME.winBorder)
+		pmTopGlow:SetVertexColor(THEME.gold[1], THEME.gold[2], THEME.gold[3], 0.90)
+		pmTitle:SetText("|cffffea89" .. L["Import Preset from Friend"] .. "|r")
+		pmSub:SetText("|cff9aa6b8" .. L["Press Ctrl+V below to paste an AZSMIN1:... code."] .. "|r")
+		pmNameLbl:SetText("|cffe2e8f0" .. L["Save as:"] .. "|r")
+		pmNameRow:Show()
+		pmTextBg:ClearAllPoints()
+		pmTextBg:SetPoint("TOPLEFT", PresetModal, "TOPLEFT", 16, -88)
+		pmTextBg:SetPoint("BOTTOMRIGHT", PresetModal, "BOTTOMRIGHT", -16, 70)
+		pmBtnSaveApply.txt:SetText("|cff44ffaa" .. L["Save & Apply"] .. "|r")
+		pmBtnApplyOnly.txt:SetText("|cffffea89" .. L["Apply Only"] .. "|r")
+		pmBtnClear.txt:SetText("|cffff6b6b" .. L["Clear"] .. "|r")
+		pmBtnSelect:Hide(); pmBtnClose2:Hide()
+		pmBtnSaveApply:Show(); pmBtnApplyOnly:Show(); pmBtnClear:Show()
+		pmNameEdit:SetText("")
+		pmEdit:SetText("")
+		ValidateImportBox()
+		PresetModal:Show()
+		pmEdit:SetFocus()
+	end
+
+	EditorUI.OpenExportModal = OpenExportModal
+	EditorUI.OpenImportModal = OpenImportModal
+
+	-- ============================================================================
+	-- Page 8: Presets & Share (Save, Load, Delete, Export & Import)
+	-- ============================================================================
+	do
+		local wrap, P = CreateScrollablePage(460)
+		AddSectionLabel(P, 2, 0, "Save Current Layout as Preset")
+
+		local inputBg = CreateFrame("Frame", nil, P)
+		inputBg:SetSize(338, 30); inputBg:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -18)
+		ApplyCardPanel(inputBg, { 0.03, 0.04, 0.06, 0.95 }, { 0.24, 0.30, 0.40, 0.90 })
+		local nameInput = CreateFrame("EditBox", "AZS_MinUI_PresetNameInput", inputBg)
+		nameInput:SetPoint("TOPLEFT", inputBg, "TOPLEFT", 10, -4); nameInput:SetPoint("BOTTOMRIGHT", inputBg, "BOTTOMRIGHT", -10, 4)
+		nameInput:SetAutoFocus(false); nameInput:SetMaxLetters(28)
+		nameInput:SetFontObject(ChatFontNormal)
+		nameInput:SetTextColor(0.95, 0.97, 1.0, 1)
+		local placeholder = NS.CreateFontText(inputBg, -2, "LEFT")
+		placeholder:SetPoint("LEFT", inputBg, "LEFT", 10, 0)
+		placeholder:SetText("|cff64748b" .. L["Preset name (e.g. DK Heroic, Raid)..."] .. "|r")
+		nameInput:SetScript("OnTextChanged", function(self)
+			if (self:GetText() or "") == "" then placeholder:Show() else placeholder:Hide() end
+		end)
+		nameInput:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+
+		local feedbackTxt = NS.CreateFontText(P, -2, "LEFT")
+		feedbackTxt:SetPoint("TOPLEFT", P, "TOPLEFT", 2, -54)
+		feedbackTxt:SetPoint("RIGHT", P, "RIGHT", -2, 0)
+		local lastFeedback = ""
+		pmFeedbackFn = function(msg) lastFeedback = msg or ""; feedbackTxt:SetText(lastFeedback) end
+
+		local function DoSaveFromInput()
+			local rawName = nameInput:GetText() or ""
+			if rawName == "" then
+				rawName = (NS.DB and NS.DB.activePreset) or ("Preset " .. tostring(#(NS.ListPresets and NS.ListPresets() or {}) + 1))
+			end
+			local ok, savedName = NS.SavePreset(rawName)
+			if ok then
+				nameInput:SetText(""); nameInput:ClearFocus()
+				lastFeedback = "|cff44ffaa" .. fmt(L["Saved preset: %s"], savedName) .. "|r"
+			else
+				lastFeedback = "|cffff6b6b" .. L["Enter a valid preset name."] .. "|r"
+			end
+			RefreshEditorControls()
+		end
+		nameInput:SetScript("OnEnterPressed", function() NS.PlayUISound("UChatScrollButton"); DoSaveFromInput() end)
+
+		AddActionBtn(P, 346, -18, 152, 30, function() return "|cff44ffaa" .. L["Save Preset"] .. "|r" end, DoSaveFromInput, "teal")
+
+		AddSectionLabel(P, 2, -78, "Share with a Friend (Export / Import)")
+		AddActionBtn(P, 0, -96, 245, 32, function() return "|cff00ffcc" .. L["Export Current UI"] .. "|r" end,
+			function() OpenExportModal(nil) end, "cyan")
+		AddActionBtn(P, 253, -96, 245, 32, function() return "|cffffea89" .. L["Import from Friend"] .. "|r" end,
+			function() OpenImportModal() end, "gold")
+
+		AddSectionLabel(P, 2, -142, "Saved Presets")
+
+		local emptyCard = CreateFrame("Frame", nil, P)
+		emptyCard:SetSize(498, 66); emptyCard:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -160)
+		ApplyCardPanel(emptyCard, { 0.045, 0.060, 0.092, 0.90 }, { 0.16, 0.20, 0.30, 0.70 })
+		local emptyTxt = NS.CreateFontText(emptyCard, -2, "LEFT")
+		emptyTxt:SetPoint("TOPLEFT", emptyCard, "TOPLEFT", 12, -10); emptyTxt:SetPoint("BOTTOMRIGHT", emptyCard, "BOTTOMRIGHT", -12, 8)
+
+		local MAX_PRESET_ROWS = 16
+		local presetRows = {}
+		for r = 1, MAX_PRESET_ROWS do
+			local row = CreateFrame("Frame", nil, P)
+			row:SetSize(498, 42); row:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -160 - (r - 1) * 48)
+			ApplyCardPanel(row)
+			row.dot = row:CreateTexture(nil, "ARTWORK")
+			row.dot:SetSize(8, 8); row.dot:SetPoint("LEFT", row, "LEFT", 11, 0); row.dot:SetTexture(blank)
+			row.title = NS.CreateFontText(row, 0, "LEFT")
+			row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -6); row.title:SetWidth(275)
+			row.sub = NS.CreateFontText(row, -3, "LEFT")
+			row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 26, 7); row.sub:SetWidth(275)
+
+			row.delBtn = CreateFrame("Button", nil, row)
+			row.delBtn:SetSize(28, 24); row.delBtn:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+			ApplyCardPanel(row.delBtn, BTN_STYLES.red.bg, BTN_STYLES.red.bd); AttachHoverTint(row.delBtn)
+			row.delBtn.txt = NS.CreateFontText(row.delBtn, -2, "CENTER"); row.delBtn.txt:SetPoint("CENTER", 0, 0); row.delBtn.txt:SetText("|cffff6b6bX|r")
+
+			row.expBtn = CreateFrame("Button", nil, row)
+			row.expBtn:SetSize(72, 24); row.expBtn:SetPoint("RIGHT", row.delBtn, "LEFT", -6, 0)
+			ApplyCardPanel(row.expBtn, BTN_STYLES.cyan.bg, BTN_STYLES.cyan.bd); AttachHoverTint(row.expBtn)
+			row.expBtn.txt = NS.CreateFontText(row.expBtn, -2, "CENTER"); row.expBtn.txt:SetPoint("CENTER", 0, 0)
+
+			row.loadBtn = CreateFrame("Button", nil, row)
+			row.loadBtn:SetSize(68, 24); row.loadBtn:SetPoint("RIGHT", row.expBtn, "LEFT", -6, 0)
+			ApplyCardPanel(row.loadBtn, BTN_STYLES.teal.bg, BTN_STYLES.teal.bd); AttachHoverTint(row.loadBtn)
+			row.loadBtn.txt = NS.CreateFontText(row.loadBtn, -2, "CENTER"); row.loadBtn.txt:SetPoint("CENTER", 0, 0)
+
+			row.loadBtn:SetScript("OnClick", function()
+				if not row._presetName then return end
+				NS.PlayUISound("UChatScrollButton")
+				if NS.LoadPreset(row._presetName) then
+					lastFeedback = "|cff44ffaa" .. fmt(L["Loaded preset: %s"], row._presetName) .. "|r"
+					RefreshEditorControls()
+				end
+			end)
+			row.expBtn:SetScript("OnClick", function()
+				if not row._presetName then return end
+				NS.PlayUISound("UChatScrollButton")
+				OpenExportModal(row._presetName)
+			end)
+			row.delBtn:SetScript("OnClick", function()
+				if not row._presetName then return end
+				NS.PlayUISound("igMainMenuOptionCheckBoxOff")
+				local delName = row._presetName
+				if NS.DeletePreset(delName) then
+					lastFeedback = "|cffff8888" .. fmt(L["Deleted preset: %s"], delName) .. "|r"
+					RefreshEditorControls()
+				end
+			end)
+			row:Hide()
+			presetRows[r] = row
+		end
+
+		EditorUI.refreshables[#EditorUI.refreshables + 1] = function()
+			placeholder:SetText("|cff64748b" .. L["Preset name (e.g. DK Heroic, Raid)..."] .. "|r")
+			local activeName = NS.DB and NS.DB.activePreset
+			if lastFeedback ~= "" then
+				feedbackTxt:SetText(lastFeedback)
+			elseif activeName then
+				feedbackTxt:SetText("|cff9aa6b8" .. L["Active preset:"] .. "|r |cffffea89" .. activeName .. "|r")
+			else
+				feedbackTxt:SetText("|cff7f8ea3" .. L["Save your layout anytime or export a code to share with friends."] .. "|r")
+			end
+			local names = NS.ListPresets and NS.ListPresets() or {}
+			if #names == 0 then
+				emptyTxt:SetText("|cff00ffcc" .. L["No saved presets yet"] .. "|r\n|cff9aa6b8" .. L["Type a name above and click Save Preset, or click Import from Friend to load someone's layout."] .. "|r")
+				emptyCard:Show()
+				for r = 1, MAX_PRESET_ROWS do presetRows[r]:Hide() end
+				P:SetHeight(250)
+			else
+				emptyCard:Hide()
+				local shown = min(#names, MAX_PRESET_ROWS)
+				for r = 1, MAX_PRESET_ROWS do
+					local row = presetRows[r]
+					if r <= shown then
+						local pName = names[r]
+						local rec = NS.DB and NS.DB.presets and NS.DB.presets[pName]
+						local isAct = (pName == activeName)
+						row._presetName = pName
+						if isAct then
+							row:SetBackdropColor(THEME.activeBg[1], THEME.activeBg[2], THEME.activeBg[3], THEME.activeBg[4])
+							SetFlatBorder(row, THEME.activeBorder[1], THEME.activeBorder[2], THEME.activeBorder[3], 0.95)
+							row.dot:SetVertexColor(THEME.teal[1], THEME.teal[2], THEME.teal[3], 1)
+							row.title:SetText("|cffffea89" .. pName .. "|r  |cff44ffaa(" .. L["Active"] .. ")|r")
+						else
+							row:SetBackdropColor(THEME.cardBg[1], THEME.cardBg[2], THEME.cardBg[3], THEME.cardBg[4])
+							SetFlatBorder(row, THEME.cardBorder[1], THEME.cardBorder[2], THEME.cardBorder[3], THEME.cardBorder[4])
+							row.dot:SetVertexColor(0.45, 0.52, 0.62, 0.75)
+							row.title:SetText("|cffffffff" .. pName .. "|r")
+						end
+						local thName = (rec and rec.data and rec.data.theme) or "classic"
+						local stamp = (rec and rec.savedAt and rec.savedAt ~= "") and (" · " .. rec.savedAt) or ""
+						row.sub:SetText("|cff8f9bad" .. L["Theme:"] .. " " .. thName .. stamp .. "|r")
+						row.loadBtn.txt:SetText("|cff44ffaa" .. L["Load"] .. "|r")
+						row.expBtn.txt:SetText("|cff00ffcc" .. L["Export"] .. "|r")
+						row:Show()
+					else
+						row._presetName = nil
+						row:Hide()
+					end
+				end
+				P:SetHeight(max(250, 166 + shown * 48))
+			end
+			if wrap:IsShown() and wrap:GetScript("OnShow") then wrap:GetScript("OnShow")(wrap) end
+		end
+		EditorUI.pageWrappers[8] = wrap
+	end
 end
 
 NS.EditorHooks.ApplyTheme = function(th)
@@ -1112,6 +1513,25 @@ function NS.ToggleEditor()
 	else
 		NS.PlayUISound("igMainMenuOpen"); EnsureEditorBuilt(); SelectEditorPage(EditorUI.activePage); EditorFrame:Show()
 	end
+end
+
+function NS.OpenPresetsTab()
+	if not NS.DB then NS.InitializeDB() end
+	EnsureEditorBuilt()
+	SelectEditorPage(8)
+	EditorFrame:Show()
+end
+
+function NS.OpenPresetExport(nameOrNil)
+	if not NS.DB then NS.InitializeDB() end
+	EnsureEditorBuilt()
+	if EditorUI.OpenExportModal then EditorUI.OpenExportModal(nameOrNil) end
+end
+
+function NS.OpenPresetImport()
+	if not NS.DB then NS.InitializeDB() end
+	EnsureEditorBuilt()
+	if EditorUI.OpenImportModal then EditorUI.OpenImportModal() end
 end
 
 NS.Modules.Editor = { frame = EditorFrame }

@@ -51,7 +51,7 @@ local CHAT_FRAMES = SplitCSV("ChatFrame1,ChatFrame2,ChatFrame3,ChatFrame4,ChatFr
 local SINGLE_KEYS = SplitCSV("frame,header,bar,anchor,button")
 local LIST_KEYS   = SplitCSV("bars,units,rows,icons")
 local SAFE_STRATA = SplitSet("HIGH,DIALOG,FULLSCREEN,FULLSCREEN_DIALOG,TOOLTIP")
-local SAFE_NAME_PATTERNS = SplitCSV("azs_minui,azs_buildadvisor,azs_ba_,azsend,azsspoils,azsreward,azsvictory,azsrunstats,azsdeathlog,azsspectate,azswatch,azsvault,azscard,azsbag,azsinspect,azsfriend,azsping,azsemote,micromenu,gamemenu,interfaceoptions,videooptions,audiooptions,keybinding,staticpopup,chatframe,minimap,tooltip,dropdown,characterframe,spellbook,talent,quest,worldmap,container,merchant,bankframe,mailframe,friendsframe,guildframe,macroframe,helpframe,uierrors,raidwarning,lfg,pvpframe,achievement,calendar,timemanager,screen,picker,choice,levelup,upgrade,shop,vendor,dialog,popup,modal,menu,options,config,edit,controller,mount,bag,alert,grouploot,lootframe,summary,reward,endrun,death,blizzard,movieframe,cinematic,worldstate,zonetext")
+local SAFE_NAME_PATTERNS = SplitCSV("azs_minui,azsend,azsspoils,azsreward,azsvictory,azsrunstats,azsdeathlog,azsspectate,azswatch,azsvault,azscard,azsbag,azsinspect,azsfriend,azsping,azsemote,azspassage,azsproving,azsaddon,azsparkour,micromenu,gamemenu,interfaceoptions,videooptions,audiooptions,keybinding,staticpopup,chatframe,minimap,tooltip,dropdown,characterframe,spellbook,talent,quest,worldmap,container,merchant,bankframe,mailframe,friendsframe,guildframe,macroframe,helpframe,uierrors,raidwarning,lfg,pvpframe,achievement,calendar,timemanager,screen,picker,choice,levelup,upgrade,shop,vendor,dialog,popup,modal,menu,options,config,edit,controller,mount,bag,alert,grouploot,lootframe,summary,reward,endrun,death,blizzard,movieframe,cinematic,worldstate,zonetext")
 local AZSUI_NAME_PATTERNS = SplitCSV("^azerothsurvivors,^azsui,^azeriteui,^azerite,^ouf_azs,^ouf_azerite")
 
 local function WantsModOriginal(modKey)
@@ -450,6 +450,11 @@ end
 
 function NS.ScanAndSuppressAZSUIFrames(fullPass)
 	local inCombat = InCombatLockdown()
+	if not fullPass then
+		local n = UIParent:GetNumChildren()
+		local hasPending = (not inCombat) and (next(PendingCombatSuppress) ~= nil)
+		if n == lastUIParentChildren and not hasPending then return end
+	end
 	if not inCombat then
 		for f, pInfo in pairs(PendingCombatSuppress) do
 			if not WantsModOriginal(pInfo.modKey) then SuppressTargetFrame(f, pInfo.modKey, false)
@@ -510,6 +515,46 @@ local function InstallNativeGuards()
 			if NS.DB and not WantsModOriginal("PlayerHUD") then pcall(self.Hide, self) end
 		end)
 		hooksecurefunc(spellBar, "SetAlpha", function(self, a)
+			if applyingNativeAlpha or not NS.DB then return end
+			if not WantsModOriginal("PlayerHUD") and (a or 0) > 0 then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+	end
+	local dashBtn = _G.AZSDashButton
+	if dashBtn and not dashBtn._azsMinUIGuarded then
+		dashBtn._azsMinUIGuarded = true
+		dashBtn:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("PlayerHUD") then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+				pcall(self.Hide, self)
+			end
+		end)
+		hooksecurefunc(dashBtn, "SetAlpha", function(self, a)
+			if applyingNativeAlpha or not NS.DB then return end
+			if not WantsModOriginal("PlayerHUD") and (a or 0) > 0 then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+			end
+		end)
+	end
+	local mountBtn = _G.AZSMountButton
+	if mountBtn and not mountBtn._azsMinUIGuarded then
+		mountBtn._azsMinUIGuarded = true
+		mountBtn:HookScript("OnShow", function(self)
+			if NS.DB and not WantsModOriginal("PlayerHUD") then
+				applyingNativeAlpha = true
+				pcall(self.SetAlpha, self, 0)
+				applyingNativeAlpha = false
+				pcall(self.Hide, self)
+			end
+		end)
+		hooksecurefunc(mountBtn, "SetAlpha", function(self, a)
 			if applyingNativeAlpha or not NS.DB then return end
 			if not WantsModOriginal("PlayerHUD") and (a or 0) > 0 then
 				applyingNativeAlpha = true
@@ -606,7 +651,7 @@ local function InstallNativeGuards()
 			end)
 		end
 	end
-	if hudFrame and spellBar and tracker and runStats and meterFrame and rwFrame and ttBar then
+	if hudFrame and spellBar and dashBtn and mountBtn and tracker and runStats and meterFrame and rwFrame and ttBar then
 		nativeGuardsInstalled = true
 	end
 end
@@ -643,6 +688,16 @@ local function EnforceNativeFrameState()
 	end
 	local gearRow = _G.AZSGearRow
 	if gearRow and not wantBuild and gearRow.Hide then pcall(gearRow.Hide, gearRow) end
+	local dashBtn = _G.AZSDashButton
+	if dashBtn then
+		if dashBtn.SetAlpha then pcall(dashBtn.SetAlpha, dashBtn, wantBuild and 1 or 0) end
+		if not wantBuild and dashBtn.Hide then pcall(dashBtn.Hide, dashBtn) end
+	end
+	local mountBtn = _G.AZSMountButton
+	if mountBtn then
+		if mountBtn.SetAlpha then pcall(mountBtn.SetAlpha, mountBtn, wantBuild and 1 or 0) end
+		if not wantBuild and mountBtn.Hide then pcall(mountBtn.Hide, mountBtn) end
+	end
 	local tracker = _G.AZSTrackerFrame
 	if tracker and not wantTracker and tracker.Hide then pcall(tracker.Hide, tracker) end
 	if wantTracker and type(_G.AZS_ApplyTrackerSettings) == "function" then pcall(_G.AZS_ApplyTrackerSettings) end

@@ -2,7 +2,7 @@
 ## Title: |cff00ffccAZS Minimal UI|r |cff999999(90% Free Screen · Modular)|r
 ## Notes: Ultra-minimalist modular UI for Azeroth Survivors Reborn with 90% free screen, 360 compass, custom nameplates, and visual drag editor.
 ## Author: Ewerton
-## Version: 3.7.0
+## Version: 3.8.0
 ## SavedVariables: AZS_MinimalUI_DB
 ## OptionalDeps: AzerothSurvivors, AzerothSurvivorsAPI, AzerothSurvivorsUI
 Core\Config.lua
@@ -10,6 +10,7 @@ Core\Locale.lua
 Core\Utils.lua
 Core\BuffTracker.lua
 Core\Database.lua
+Core\Presets.lua
 Core\Movable.lua
 AZS_Suppress.lua
 Modules\TopBar.lua
@@ -21,7 +22,6 @@ Modules\StatsPanel.lua
 Modules\MeterPanel.lua
 Modules\LootPanel.lua
 Modules\Minimap.lua
-Modules\EliteTimer.lua
 Modules\RunObjectives.lua
 Modules\EventBanner.lua
 Modules\ClassExtra.lua

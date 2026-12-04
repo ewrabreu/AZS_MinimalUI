@@ -50,11 +50,29 @@ local function SetTex(texObj, path, isEye)
 	end
 end
 
+local parkourState, parkourHooked = nil, false
+local function EnsureParkourHook()
+	if parkourHooked then return end
+	if type(_G.AZS) == "table" and type(_G.AZS.On) == "function" then
+		parkourHooked = true
+		_G.AZS.On("AZSPARKOUR", function(msg)
+			if type(_G.AZS_Fields) ~= "function" then return end
+			local f = _G.AZS_Fields(msg or "")
+			local h, b = tonumber(f and f.height), tonumber(f and f.best)
+			if h and b then
+				parkourState = { height = h, best = b, at = GetTime() }
+			end
+		end)
+		_G.AZS.On("AZSZONE", function() parkourState = nil end)
+	end
+end
+
 local Mod = { frame = TopBar, configBtn = ConfigBtn }
 function Mod.ApplyTheme()
 	ConfigBtn.tex:SetVertexColor(COLORS.ui[1], COLORS.ui[2], COLORS.ui[3], 1)
 end
 function Mod.Update(ctx)
+	EnsureParkourHook()
 	if NS.IsBoxHidden("TopBar") and not ctx.isEditing then return end
 	local th = NS.ACTIVE_THEME
 	local titleHex = (th and th.hex and th.hex.title) or "|cffffea89"
@@ -62,6 +80,15 @@ function Mod.Update(ctx)
 	local bossHex  = (th and th.hex and th.hex.boss) or "|cffff8c1a"
 	local rareHex  = (th and th.hex and th.hex.rare) or "|cffcc66ff"
 	local zone, run = ctx.zone, ctx.run
+	if parkourState and (ctx.now - (parkourState.at or 0)) < 15 then
+		local pb = max(parkourState.best, tonumber(_G.AZS_SETTINGS and _G.AZS_SETTINGS.parkourBest) or 0)
+		SetTex(TopBar.eyeIcon, TEX_EYE_GREEN, true)
+		SetTex(TopBar.centerIcon, TEX_CLS_GEN, false)
+		SetText(TopBar.leftText, fmt("%s%s|r", titleHex, L["Parkour"]))
+		SetText(TopBar.centerText, fmt("%s |cffffffff%.1f yd|r", L["Height:"], parkourState.height))
+		SetText(TopBar.rightText, fmt("%s |cffffea89%.1f yd|r  ·  %s |cff66ff99%.1f yd|r", L["Best:"], parkourState.best, L["PB:"], pb))
+		return
+	end
 	if not ctx.inHub and zone and run then
 		local zname = zone.zname or zone.zone or "Azeroth"
 		local diff = zone.diff or ("T" .. tostring(zone.dt or 0))
@@ -72,6 +99,11 @@ function Mod.Update(ctx)
 		SetText(TopBar.leftText, fmt("%s%s|r |cffbbbbbb[%s%s]|r  |cffffffff%s|r%s", titleHex, zname, diff, heroic, FormatTime(ctx.runClock), stateTag))
 
 		local nbs, nbc, nb = run.nbs, tonumber(run.nbc) or 0, tonumber(run.nb) or -1
+		if nb < 0 then
+			local wait = tonumber(run.nbin)
+			local at = tonumber(run.nbat) or (wait and wait >= 0 and ((tonumber(run.t) or 0) + wait))
+			if at and at > 0 then nb = max(0, at - (ctx.runClock or 0)) end
+		end
 		local bossStatus, cTex
 		if nbs == "up" then
 			cTex, bossStatus = TEX_BADGE_BOSS, fmt("%s" .. L["BOSS #%d ACTIVE"] .. "|r", bossHex, nbc)

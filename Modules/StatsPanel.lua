@@ -18,9 +18,9 @@ StatsPanel.header:SetText("|cffffea89" .. L["STATS"] .. "|r")
 local STAT_LABELS = {
 	"Survivability", "All Damage", "Cooldown (CDR)", "Crit Chance", "Crit Multi",
 	"Damage Red.", "Echo (Double)", "Area", "Targets", "Move Speed",
-	"Regen/Leech", "Pickup", "XP / Gold", "Luck", "Account Gold",
+	"Regen/Leech", "Pickup", "XP / Gold", "Luck", "Account Gold", "Best Crit",
 }
-local LUCK_ROW, GOLD_ROW = 14, 15
+local LUCK_ROW, GOLD_ROW, CRIT_ROW = 14, 15, 16
 local StatVals, StatRows = {}, {}
 for i = 1, #STAT_LABELS do
 	local row = CreateFrame("Frame", nil, StatsPanel)
@@ -33,6 +33,7 @@ for i = 1, #STAT_LABELS do
 	row.bullet:SetTexture(NS.Media("point_gem"))
 	if i == GOLD_ROW then row.bullet:SetVertexColor(1.00, 0.82, 0.22, 0.95)
 	elseif i == LUCK_ROW then row.bullet:SetVertexColor(0.32, 0.95, 0.78, 0.95)
+	elseif i == CRIT_ROW then row.bullet:SetVertexColor(1.00, 0.52, 0.16, 0.95)
 	else row.bullet:SetVertexColor(0.75, 0.70, 0.55, 0.85) end
 	row.val = NS.CreateFontText(row, 0, "RIGHT")
 	row.val:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -40,11 +41,45 @@ for i = 1, #STAT_LABELS do
 	row.lbl:SetPoint("LEFT", row.bullet, "RIGHT", 4, 0)
 	row.lbl:SetPoint("RIGHT", row.val, "LEFT", -4, 0)
 	NS.SetNoWrap(row.lbl, 14)
-	local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or "|cffcccccc"
+	local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or (i == CRIT_ROW and "|cffff944d") or "|cffcccccc"
 	row.lbl:SetText(lblCol .. L[STAT_LABELS[i]] .. "|r")
 	StatVals[i] = row.val
 	StatRows[i] = row
 end
+
+local runCrits, critsHooked = {}, false
+local function EnsureCritsHook()
+	if critsHooked then return end
+	if type(_G.AZS) == "table" and type(_G.AZS.On) == "function" then
+		critsHooked = true
+		_G.AZS.On("AZSCRITS", function(msg)
+			if type(_G.AZS_List) ~= "function" then return end
+			local list = _G.AZS_List(msg or "", { "name", "best", "spell" }) or {}
+			runCrits = {}
+			for i = 1, #list do
+				local c = list[i]
+				if c and (tonumber(c.best) or 0) > 0 then
+					runCrits[#runCrits + 1] = { name = c.name or "Skill", best = tonumber(c.best) or 0, spell = tonumber(c.spell) or 0 }
+				end
+			end
+		end)
+		_G.AZS.On("AZSZONE", function() runCrits = {} end)
+	end
+end
+
+local CritRow = StatRows[CRIT_ROW]
+CritRow:EnableMouse(true)
+CritRow:SetScript("OnEnter", function(self)
+	if not GameTooltip or #runCrits == 0 then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(L["Biggest Crits (Run)"], 1, 0.72, 0.32)
+	for i = 1, min(6, #runCrits) do
+		local c = runCrits[i]
+		GameTooltip:AddDoubleLine(c.name, NS.FormatNumber(c.best), 0.90, 0.92, 0.96, 1.0, 0.58, 0.22)
+	end
+	GameTooltip:Show()
+end)
+CritRow:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
 local lastAcctGold, lastRunGold, lastCacheCost, lastRunClock = 0, 0, 0, 0
 local GoldRow = StatRows[GOLD_ROW]
@@ -77,6 +112,7 @@ end
 
 local Mod = { frame = StatsPanel }
 function Mod.Update(ctx)
+	EnsureCritsHook()
 	if NS.IsBoxHidden("StatsPanel") and not ctx.isEditing then return end
 	local run, stats, rs, hpPct = ctx.run, ctx.stats, ctx.runStats, ctx.hpPct or 100
 	local cdrPct, critPct, redPct, echoPct, capCdr, capCrit, capRed, capEcho = NS.GetCombatStats(stats, rs, ctx.caps)
@@ -122,13 +158,20 @@ function Mod.Update(ctx)
 	else
 		SetText(StatVals[15], "|cffffd700+" .. FormatGoldAmt(acctGold) .. "g|r")
 	end
+
+	local topCrit = runCrits[1]
+	if topCrit and (topCrit.best or 0) > 0 then
+		SetText(StatVals[CRIT_ROW], "|cffff944d" .. NS.FormatNumber(topCrit.best) .. "|r")
+	else
+		SetText(StatVals[CRIT_ROW], "|cff888888-|r")
+	end
 end
 
 function Mod.ApplyLocale()
 	for i = 1, #STAT_LABELS do
 		local row = StatRows[i]
 		if row and row.lbl then
-			local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or "|cffcccccc"
+			local lblCol = (i == GOLD_ROW and "|cffffea89") or (i == LUCK_ROW and "|cff66ffcc") or (i == CRIT_ROW and "|cffff944d") or "|cffcccccc"
 			row.lbl:SetText(lblCol .. L[STAT_LABELS[i]] .. "|r")
 		end
 	end
@@ -143,6 +186,7 @@ function Mod.ApplyTheme(th)
 		local row = StatRows[i]
 		if i == GOLD_ROW then row.bullet:SetVertexColor(COLORS.title[1], COLORS.title[2], COLORS.title[3], 0.95)
 		elseif i == LUCK_ROW then row.bullet:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
+		elseif i == CRIT_ROW then row.bullet:SetVertexColor(COLORS.bossOrange[1], COLORS.bossOrange[2], COLORS.bossOrange[3], 0.95)
 		else row.bullet:SetVertexColor(COLORS.bullet[1], COLORS.bullet[2], COLORS.bullet[3], 0.85) end
 	end
 end

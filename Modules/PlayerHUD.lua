@@ -304,7 +304,7 @@ end
 
 local SkillSlots = {}
 for i = 1, NUM_SKILLS do
-	local slot = CreateSquareSlot(ActionRow, false)
+	local slot = CreateSquareSlot(ActionRow, true)
 	local offsetFromOrb = ORB_SIZE * 0.5 + ORB_GAP + (NUM_SKILLS - i) * SQ_STEP + SQ_SIZE * 0.5
 	slot:SetPoint("CENTER", ActionRow, "CENTER", -offsetFromOrb, 0)
 	slot:SetScript("OnEnter", ShowSpellTooltip)
@@ -361,7 +361,12 @@ for p = 1, 4 do
 	MountSlot.pips[p] = pip
 end
 MountSlot:SetScript("OnClick", function()
-	if type(_G.AZS_Dash) == "function" then pcall(_G.AZS_Dash) end
+	local z = _G.AZS_ZONE
+	if z and tonumber(z.hub) == 1 then
+		if type(_G.SendAddonMessage) == "function" then pcall(_G.SendAddonMessage, "AZSCMD", "mount", "PARTY") end
+	elseif type(_G.AZS_Dash) == "function" then
+		pcall(_G.AZS_Dash)
+	end
 end)
 MountSlot:SetScript("OnEnter", function(self)
 	if not GameTooltip then return end
