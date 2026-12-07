@@ -40,6 +40,10 @@ end
 
 local lastLayoutCount = -1
 local function LayoutSlots(count)
+	if count > 0 and NS.SetBoxAutoSize then
+		local fitW = count * SLOT_SZ + (count - 1) * SLOT_GAP + 10
+		NS.SetBoxAutoSize("SummonTracker", fitW, SLOT_SZ + 8)
+	end
 	if count == lastLayoutCount then return end
 	lastLayoutCount = count
 	if count <= 0 then return end

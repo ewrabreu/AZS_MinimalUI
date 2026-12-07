@@ -23,6 +23,67 @@ MeterPanel.header:SetText("|cffffea89" .. L["DAMAGE"] .. "|r")
 local DamageByGuid, NameByGuid, ClassByGuid, PetToOwnerGuid, RosterGuids = {}, {}, {}, {}, {}
 local combatStartTime, lastRunClock = nil, 0
 
+local GROUP_FIELDS = { "name", "dmg", "dps", "share", "proc", "spell", "class", "iconSpell" }
+local GroupPartyRaw, GroupBossRaw, GroupHealRaw = {}, {}, {}
+local ResetBase = { personal = {}, party = {}, boss = {}, bossSolo = {}, healGroup = {}, healSolo = {} }
+local resetActive, resetRunClock, resetWallTime = false, 0, 0
+local ResetBtn
+
+local function RowKey(r)
+	if not r then return "" end
+	if r.name and r.name ~= "" then return tostring(r.name) end
+	return tostring(r.spell or "")
+end
+
+local function SyncResetBtnStyle()
+	if not ResetBtn then return end
+	local th = NS.GetTheme and NS.GetTheme()
+	local activeCol = (th and th.hex and th.hex.accent) or "|cff00ffcc"
+	ResetBtn._idleLabel = resetActive and (activeCol .. "R*|r") or "|cff8892a4R|r"
+	if ResetBtn.txt then ResetBtn.txt:SetText(ResetBtn._idleLabel) end
+end
+
+local function ClearResetBase()
+	for _, tbl in pairs(ResetBase) do Wipe(tbl) end
+	resetActive = false
+	resetRunClock = 0
+	resetWallTime = 0
+	SyncResetBtnStyle()
+end
+
+local function CaptureListBaseline(list, dst)
+	Wipe(dst)
+	if type(list) ~= "table" then return end
+	for i = 1, #list do
+		local r = list[i]
+		if r then
+			local k = RowKey(r)
+			if k ~= "" then dst[k] = tonumber(r.dmg) or 0 end
+		end
+	end
+end
+
+local function ApplyRowDelta(baseMap, key, rawDmg, rawDps, resetElapsed)
+	if not resetElapsed then return rawDmg, rawDps end
+	local baseVal = baseMap[key] or 0
+	if rawDmg < baseVal then
+		baseMap[key] = 0
+		baseVal = 0
+	end
+	local delta = rawDmg - baseVal
+	if delta <= 0 then return 0, 0 end
+	return delta, delta / resetElapsed
+end
+
+local function GetResetElapsed(ctx)
+	if not resetActive then return nil end
+	local rc = (ctx and ctx.runClock) or 0
+	if rc > 0 and resetRunClock > 0 and rc > resetRunClock then
+		return max(1.0, rc - resetRunClock)
+	end
+	return max(1.0, ((ctx and ctx.now) or GetTime()) - resetWallTime)
+end
+
 local function RegisterUnit(unit, petUnit)
 	if not UnitExists(unit) then return end
 	local guid = UnitGUID(unit)
@@ -43,14 +104,50 @@ local function RefreshRosterMap()
 	for i = 1, min(4, GetNumPartyMembers() or 0) do RegisterUnit("party" .. i, "partypet" .. i) end
 end
 
-local function ResetLocalMeter()
+local function ResetLocalMeter(button)
+	if button == "RightButton" then
+		ClearResetBase()
+		if NS.UpdateMinimalHUD then NS.UpdateMinimalHUD() end
+		return
+	end
+	local myLines = NS.GetMeterCached()
+	CaptureListBaseline(myLines, ResetBase.personal)
+	CaptureListBaseline(GroupPartyRaw, ResetBase.party)
+	CaptureListBaseline(GroupBossRaw, ResetBase.boss)
+	CaptureListBaseline(GroupHealRaw, ResetBase.healGroup)
+
+	local bossSolo
+	if type(_G.AZS_GetBossMeter) == "function" then
+		local ok, m = pcall(_G.AZS_GetBossMeter)
+		if ok then bossSolo = m end
+	end
+	CaptureListBaseline(bossSolo or _G.AZS_BOSSMETER, ResetBase.bossSolo)
+
+	local healSolo
+	if type(_G.AZS_GetHealing) == "function" then
+		local ok, m = pcall(_G.AZS_GetHealing)
+		if ok then healSolo = m end
+	end
+	CaptureListBaseline(healSolo or _G.AZS_HEALING, ResetBase.healSolo)
+
 	Wipe(DamageByGuid)
 	combatStartTime = nil
 	RefreshRosterMap()
-	SendAddonMessage("AZSMREQ", "full", "PARTY")
+	resetActive = true
+	resetRunClock = (type(_G.AZS_GetRunTime) == "function" and tonumber(_G.AZS_GetRunTime()))
+		or (_G.AZS_RUN and tonumber(_G.AZS_RUN.t)) or 0
+	resetWallTime = GetTime()
+	SyncResetBtnStyle()
+	if NS.UpdateMinimalHUD then NS.UpdateMinimalHUD() end
 end
 
-local ResetBtn = NS.CreateResetButton(MeterPanel, "Sync / Reset Damage Meter", ResetLocalMeter)
+ResetBtn = NS.CreateResetButton(MeterPanel, function(tt)
+	tt:SetText(L["Reset Damage Meter"], 1, 0.92, 0.55)
+	tt:AddLine(L["Left-Click: Reset meter to 0 (tracks damage from now)"], 0.78, 0.92, 1.0)
+	if resetActive then
+		tt:AddLine(L["Right-Click: Restore full run totals"], 0.45, 1.0, 0.65)
+	end
+end, ResetLocalMeter)
 MeterPanel.dpsTotal = NS.CreateFontText(MeterPanel, 0, "RIGHT")
 MeterPanel.dpsTotal:SetPoint("RIGHT", ResetBtn, "LEFT", -6, 0)
 
@@ -108,7 +205,7 @@ end
 PaintTabs()
 
 MeterPanel.empty = NS.CreateFontText(MeterPanel, -2, "CENTER")
-MeterPanel.empty:SetPoint("CENTER", MeterPanel, "CENTER", 0, -18)
+MeterPanel.empty:SetPoint("TOP", MeterPanel, "TOP", 0, -62)
 MeterPanel.empty:Hide()
 
 local function OnRowEnter(self)
@@ -212,8 +309,6 @@ local function ApplyClassRowIcon(row, cls)
 	row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 
-local GROUP_FIELDS = { "name", "dmg", "dps", "share", "proc", "spell", "class", "iconSpell" }
-local GroupPartyRaw, GroupBossRaw, GroupHealRaw = {}, {}, {}
 local azsMeterHooked = false
 
 local function TryHookAZSGroupMeters()
@@ -228,6 +323,11 @@ local function TryHookAZSGroupMeters()
 		end)
 		_G.AZS.On("AZSGROUPHEAL", function(msg)
 			GroupHealRaw = _G.AZS_List(msg or "", GROUP_FIELDS) or {}
+		end)
+		_G.AZS.On("AZSZONE", function()
+			ClearResetBase()
+			Wipe(DamageByGuid); combatStartTime = nil
+			Wipe(GroupPartyRaw); Wipe(GroupBossRaw); Wipe(GroupHealRaw)
 		end)
 	end
 end
@@ -247,6 +347,7 @@ LogFrame:SetScript("OnEvent", function(_, event, _, subEvent, sourceGUID, source
 	if event == "PARTY_MEMBERS_CHANGED" or event == "UNIT_PET" then RefreshRosterMap(); return
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		TryHookAZSGroupMeters()
+		ClearResetBase()
 		Wipe(DamageByGuid); combatStartTime = nil
 		RefreshRosterMap()
 		SendAddonMessage("AZSMREQ", "full", "PARTY")
@@ -266,7 +367,7 @@ LogFrame:SetScript("OnEvent", function(_, event, _, subEvent, sourceGUID, source
 	if not NameByGuid[ownerGuid] and sourceName then NameByGuid[ownerGuid] = sourceName end
 end)
 
-local SortedBuf, HeroPool, HeroByName, SpellRowPool = {}, {}, {}, {}
+local SortedBuf, HeroPool, HeroByName, SpellRowPool, DeltaRowPool = {}, {}, {}, {}, {}
 local function SortByDps(a, b)
 	local ad, bd = tonumber(a.dps) or 0, tonumber(b.dps) or 0
 	if ad ~= bd then return ad > bd end
@@ -286,7 +387,21 @@ local function AcquireHero(idx)
 	return h
 end
 
-local function AggregateGroupRows(rawList, out)
+local function AcquireDeltaRow(idx, src, dmg, dps)
+	local r = DeltaRowPool[idx]
+	if not r then r = {}; DeltaRowPool[idx] = r end
+	r.name = src.name
+	r.spell = src.spell
+	r.iconSpell = src.iconSpell
+	r.class = src.class
+	r.dmg = dmg
+	r.dps = dps
+	r.share = nil
+	r.isHero = nil
+	return r
+end
+
+local function AggregateGroupRows(rawList, out, baseMap, resetElapsed)
 	Wipe(out); Wipe(HeroByName)
 	if type(rawList) ~= "table" or #rawList == 0 then return 0, 0 end
 	local myName = UnitName("player")
@@ -294,9 +409,8 @@ local function AggregateGroupRows(rawList, out)
 	for i = 1, #rawList do
 		local r = rawList[i]
 		if r and r.name then
-			local dmg = tonumber(r.dmg) or 0
-			local dps = tonumber(r.dps) or 0
-			if dmg > 0 or dps > 0 then
+			local dmg, dps = ApplyRowDelta(baseMap, RowKey(r), tonumber(r.dmg) or 0, tonumber(r.dps) or 0, resetElapsed)
+			if dmg > 0 or (not resetElapsed and dps > 0) then
 				local at = find(r.name, ": ", 1, true)
 				local who = at and sub(r.name, 1, at - 1) or r.name
 				local spName = at and sub(r.name, at + 2) or r.name
@@ -335,18 +449,32 @@ local PREVIEW_HEROES = {
 	{ isHero = true, name = "Thrall",        dps = 2460, dmg = 430000, class = "SHAMAN",      isMe = false },
 }
 
-local function BuildPartyHeroData(ctx, out)
-	local totalDps, totalDmg = AggregateGroupRows(GroupPartyRaw, out)
-	if #out > 0 then return totalDps, totalDmg end
+local function BuildPartyHeroData(ctx, out, resetElapsed)
+	local totalDps, totalDmg = AggregateGroupRows(GroupPartyRaw, out, ResetBase.party, resetElapsed)
+	if #out > 0 or (type(GroupPartyRaw) == "table" and #GroupPartyRaw > 0 and resetElapsed) then
+		return totalDps, totalDmg
+	end
 
 	Wipe(out)
 	if not next(RosterGuids) then RefreshRosterMap() end
-	local elapsed = combatStartTime and max(1.0, ctx.now - combatStartTime) or max(1.0, ctx.runClock or 1)
+	local elapsed = resetElapsed or (combatStartTime and max(1.0, ctx.now - combatStartTime)) or max(1.0, ctx.runClock or 1)
 	local playerGuid = UnitGUID("player")
 	local myLines, myServerDps = NS.GetMeterCached(ctx.tickId)
 	local myServerDmg = 0
 	if type(myLines) == "table" then
-		for i = 1, #myLines do myServerDmg = myServerDmg + (tonumber(myLines[i].dmg) or 0) end
+		if resetElapsed then
+			myServerDps = 0
+			for i = 1, #myLines do
+				local m = myLines[i]
+				if m then
+					local d, r = ApplyRowDelta(ResetBase.personal, RowKey(m), tonumber(m.dmg) or 0, tonumber(m.dps) or 0, resetElapsed)
+					myServerDmg = myServerDmg + d
+					myServerDps = myServerDps + r
+				end
+			end
+		else
+			for i = 1, #myLines do myServerDmg = myServerDmg + (tonumber(myLines[i].dmg) or 0) end
+		end
 	end
 	local count = 0
 	for guid in pairs(RosterGuids) do
@@ -356,7 +484,7 @@ local function BuildPartyHeroData(ctx, out)
 			if myServerDps and myServerDps > dps then dps = myServerDps end
 			if myServerDmg > dmg then dmg = myServerDmg end
 		end
-		if dmg > 0 or dps > 0 then
+		if dmg > 0 or (not resetElapsed and dps > 0) then
 			count = count + 1
 			local h = AcquireHero(count)
 			h.name = NameByGuid[guid] or "Ally"
@@ -372,9 +500,11 @@ local function BuildPartyHeroData(ctx, out)
 	return totalDps, totalDmg
 end
 
-local function BuildBossHeroData(out)
-	local totalDps, totalDmg = AggregateGroupRows(GroupBossRaw, out)
-	if #out > 0 then return totalDps, totalDmg end
+local function BuildBossHeroData(out, resetElapsed)
+	local totalDps, totalDmg = AggregateGroupRows(GroupBossRaw, out, ResetBase.boss, resetElapsed)
+	if #out > 0 or (type(GroupBossRaw) == "table" and #GroupBossRaw > 0 and resetElapsed) then
+		return totalDps, totalDmg
+	end
 
 	Wipe(out)
 	local lines
@@ -394,11 +524,10 @@ local function BuildBossHeroData(out)
 	for i = 1, #lines do
 		local m = lines[i]
 		if m then
-			local d = tonumber(m.dmg) or 0
-			local r = tonumber(m.dps) or 0
-			sumDmg = sumDmg + d
-			sumDps = sumDps + r
-			if d > 0 or r > 0 then
+			local d, r = ApplyRowDelta(ResetBase.bossSolo, RowKey(m), tonumber(m.dmg) or 0, tonumber(m.dps) or 0, resetElapsed)
+			if d > 0 or (not resetElapsed and r > 0) then
+				sumDmg = sumDmg + d
+				sumDps = sumDps + r
 				spIdx = spIdx + 1
 				local sr = SpellRowPool[spIdx]
 				if not sr then sr = {}; SpellRowPool[spIdx] = sr end
@@ -407,7 +536,7 @@ local function BuildBossHeroData(out)
 			end
 		end
 	end
-	if sumDmg > 0 or sumDps > 0 then
+	if sumDmg > 0 or (not resetElapsed and sumDps > 0) then
 		h.dmg, h.dps = sumDmg, sumDps
 		if #h.spells > 1 then tsort(h.spells, SortByDmg) end
 		out[1] = h
@@ -416,9 +545,11 @@ local function BuildBossHeroData(out)
 	return 0, 0
 end
 
-local function BuildHealData(out)
-	local totalHps, totalHeal = AggregateGroupRows(GroupHealRaw, out)
-	if #out > 0 then return totalHps, totalHeal, true end
+local function BuildHealData(out, resetElapsed)
+	local totalHps, totalHeal = AggregateGroupRows(GroupHealRaw, out, ResetBase.healGroup, resetElapsed)
+	if #out > 0 or (type(GroupHealRaw) == "table" and #GroupHealRaw > 0 and resetElapsed) then
+		return totalHps, totalHeal, true
+	end
 
 	Wipe(out)
 	local lines
@@ -429,13 +560,21 @@ local function BuildHealData(out)
 	lines = lines or _G.AZS_HEALING
 	if type(lines) ~= "table" or #lines == 0 then return 0, 0, false end
 
-	local sumHeal, sumHps = 0, 0
+	local sumHeal, sumHps, dIdx = 0, 0, 0
 	for i = 1, #lines do
 		local m = lines[i]
 		if m then
-			out[#out + 1] = m
-			sumHeal = sumHeal + (tonumber(m.dmg) or 0)
-			sumHps = sumHps + (tonumber(m.dps) or 0)
+			local d, r = ApplyRowDelta(ResetBase.healSolo, RowKey(m), tonumber(m.dmg) or 0, tonumber(m.dps) or 0, resetElapsed)
+			if d > 0 or (not resetElapsed and r > 0) then
+				if resetElapsed then
+					dIdx = dIdx + 1
+					out[#out + 1] = AcquireDeltaRow(dIdx, m, d, r)
+				else
+					out[#out + 1] = m
+				end
+				sumHeal = sumHeal + d
+				sumHps = sumHps + r
+			end
 		end
 	end
 	return sumHps, sumHeal, false
@@ -445,10 +584,17 @@ local lastSyncedTab = -1
 local Mod = { frame = MeterPanel, Reset = ResetLocalMeter }
 function Mod.Update(ctx)
 	if NS.IsBoxHidden("MeterPanel") and not ctx.isEditing then return end
+	if NS.KartState and not ctx.isEditing then
+		if MeterPanel:IsShown() then MeterPanel:Hide() end
+		return
+	elseif not MeterPanel:IsShown() then
+		MeterPanel:Show()
+	end
 	TryHookAZSGroupMeters()
 
 	local runClock = ctx.runClock or 0
 	if runClock > 0 and lastRunClock > 5 and runClock < 3 then
+		ClearResetBase()
 		Wipe(DamageByGuid); combatStartTime = nil
 		Wipe(GroupPartyRaw); Wipe(GroupBossRaw); Wipe(GroupHealRaw)
 	end
@@ -463,27 +609,38 @@ function Mod.Update(ctx)
 		PaintTabs()
 	end
 
+	local resetElapsed = GetResetElapsed(ctx)
 	local isHeroTab = (activeTab == 3 or activeTab == 4)
 	local totalHeaderVal, barDenom = 0, 1
 	Wipe(SortedBuf)
 
 	if activeTab == 1 or activeTab == 2 then
 		local rawLines, totalDps = NS.GetMeterCached(ctx.tickId)
-		local totalDmg = 0
+		local totalDmg, deltaDps, dIdx = 0, 0, 0
 		if type(rawLines) == "table" then
 			for i = 1, #rawLines do
 				local m = rawLines[i]
 				if m then
-					SortedBuf[#SortedBuf + 1] = m
-					totalDmg = totalDmg + (tonumber(m.dmg) or 0)
+					local d, r = ApplyRowDelta(ResetBase.personal, RowKey(m), tonumber(m.dmg) or 0, tonumber(m.dps) or 0, resetElapsed)
+					if d > 0 or (not resetElapsed and r > 0) then
+						if resetElapsed then
+							dIdx = dIdx + 1
+							SortedBuf[#SortedBuf + 1] = AcquireDeltaRow(dIdx, m, d, r)
+						else
+							SortedBuf[#SortedBuf + 1] = m
+						end
+						totalDmg = totalDmg + d
+						deltaDps = deltaDps + r
+					end
 				end
 			end
 		end
+		if resetElapsed then totalDps = deltaDps end
 		if #SortedBuf > 1 then tsort(SortedBuf, activeTab == 1 and SortByDps or SortByDmg) end
 		totalHeaderVal = (activeTab == 1) and totalDps or totalDmg
 		barDenom = max(1, totalHeaderVal)
 	elseif activeTab == 3 then
-		local _, tDmg = BuildPartyHeroData(ctx, SortedBuf)
+		local _, tDmg = BuildPartyHeroData(ctx, SortedBuf, resetElapsed)
 		if #SortedBuf == 0 and ctx.isEditing then
 			for i = 1, #PREVIEW_HEROES do SortedBuf[i] = PREVIEW_HEROES[i]; tDmg = tDmg + PREVIEW_HEROES[i].dmg end
 		end
@@ -491,7 +648,7 @@ function Mod.Update(ctx)
 		totalHeaderVal = tDmg
 		barDenom = max(1, (SortedBuf[1] and (tonumber(SortedBuf[1].dmg) or 0)) or 1)
 	elseif activeTab == 4 then
-		local tDps = BuildBossHeroData(SortedBuf)
+		local tDps = BuildBossHeroData(SortedBuf, resetElapsed)
 		if #SortedBuf == 0 and ctx.isEditing then
 			for i = 1, #PREVIEW_HEROES do SortedBuf[i] = PREVIEW_HEROES[i]; tDps = tDps + PREVIEW_HEROES[i].dps end
 		end
@@ -499,7 +656,7 @@ function Mod.Update(ctx)
 		totalHeaderVal = tDps
 		barDenom = max(1, (SortedBuf[1] and (tonumber(SortedBuf[1].dps) or 0)) or 1)
 	else
-		local _, tHeal, heroMode = BuildHealData(SortedBuf)
+		local _, tHeal, heroMode = BuildHealData(SortedBuf, resetElapsed)
 		isHeroTab = heroMode
 		if #SortedBuf == 0 and ctx.isEditing then
 			isHeroTab = true
@@ -528,10 +685,12 @@ function Mod.Update(ctx)
 	end
 
 	local c = tabDef.barCol
+	local shownRows = 0
 	for i = 1, NUM_METER_ROWS do
 		local row = MeterRows[i]
 		local e = SortedBuf[i]
 		if e then
+			shownRows = shownRows + 1
 			row._entry = e
 			if isHeroTab then
 				ApplyClassRowIcon(row, e.class)
@@ -550,7 +709,7 @@ function Mod.Update(ctx)
 				row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 				SetText(row.name, e.name or "Skill")
 				local val = (activeTab == 1) and (tonumber(e.dps) or 0) or (tonumber(e.dmg) or 0)
-				local share = tonumber(e.share)
+				local share = (not resetElapsed) and tonumber(e.share) or nil
 				if not share or share <= 0 then
 					share = (val / barDenom) * 100
 				elseif share <= 1.0 then
@@ -566,6 +725,10 @@ function Mod.Update(ctx)
 			row._entry = nil
 			if row:IsShown() then row:Hide() end
 		end
+	end
+	if NS.SetBoxAutoSize then
+		local fitH = (shownRows > 0) and (52 + (shownRows - 1) * 27 + 25 + 10) or 88
+		NS.SetBoxAutoSize("MeterPanel", nil, fitH)
 	end
 end
 
@@ -592,6 +755,7 @@ function Mod.ApplyTheme(th)
 	end
 	Mod.ApplyLocale()
 	PaintTabs()
+	SyncResetBtnStyle()
 end
 
 NS.Modules.MeterPanel = Mod

@@ -174,10 +174,27 @@ function NS.RegisterMovableBox(key, title, frame)
 	NS.DragOverlays[key] = ov
 end
 
+function NS.IsAutoSizeEnabled()
+	return not (NS.DB and NS.DB.autoSize == false)
+end
+
+function NS.SetBoxAutoSize(key, wantW, wantH)
+	local frame = NS.MovableFrames[key]
+	local cfg = NS.DB and NS.DB.boxes and NS.DB.boxes[key]
+	if not (frame and cfg) then return end
+	local auto = NS.IsAutoSizeEnabled()
+	local w = Round((auto and wantW) or cfg.width or 100)
+	local h = Round((auto and wantH) or cfg.height or 40)
+	if frame._autoW == w and frame._autoH == h then return end
+	frame._autoW, frame._autoH = w, h
+	frame:SetSize(w, h)
+end
+
 function NS.RestoreBoxLayout(key, frame)
 	local DB = NS.DB
 	local cfg = DB and DB.boxes and DB.boxes[key]
 	if not cfg then return end
+	frame._autoW, frame._autoH = nil, nil
 	frame:ClearAllPoints()
 	if key == "Compass" and DB.compass then
 		local d = (DB.compass.radius or 152) * 2 + 24

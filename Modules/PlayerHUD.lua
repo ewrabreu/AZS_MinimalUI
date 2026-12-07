@@ -209,8 +209,8 @@ ClassOrb:SetScript("OnEnter", function(self)
 end)
 ClassOrb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
-local function CreateSquareSlot(parent, isButton)
-	local f = CreateFrame(isButton and "Button" or "Frame", nil, parent)
+local function CreateSquareSlot(parent, isButton, frameName)
+	local f = CreateFrame(isButton and "Button" or "Frame", frameName, parent)
 	f:SetSize(SQ_SIZE, SQ_SIZE)
 	f:EnableMouse(true)
 	NS.ApplyFlatBackdrop(f, { 0.04, 0.05, 0.08, 0.88 }, { 0.24, 0.28, 0.36, 0.85 })
@@ -299,16 +299,299 @@ local function ShowSpellTooltip(self)
 			end
 		end
 	end
+	GameTooltip:AddLine(L["Click: Inspect Skill Caps"], 0.00, 0.92, 0.78)
 	GameTooltip:Show()
 end
 
+-- ─── Skill Cap Inspector Popup (Compact window directly above the Skill Slots) ────────────────
 local SkillSlots = {}
+local CAP_WIN_W, CAP_INNER_W = 236, 216
+local SkillCapPopup = CreateFrame("Frame", "AZS_MinUI_SkillCapPopup", UIParent)
+SkillCapPopup._azsMinUI = true
+SkillCapPopup:SetSize(CAP_WIN_W, 170)
+SkillCapPopup:SetPoint("BOTTOM", ActionRow, "TOP", -(ORB_SIZE * 0.5 + ORB_GAP + (NUM_SKILLS * SQ_SIZE + (NUM_SKILLS - 1) * SQ_GAP) * 0.5), 4)
+SkillCapPopup:SetFrameStrata("FULLSCREEN_DIALOG")
+SkillCapPopup:SetToplevel(true)
+SkillCapPopup:SetMovable(true)
+SkillCapPopup:SetClampedToScreen(true)
+SkillCapPopup:EnableMouse(true)
+SkillCapPopup:RegisterForDrag("LeftButton")
+SkillCapPopup:SetScript("OnDragStart", SkillCapPopup.StartMoving)
+SkillCapPopup:SetScript("OnDragStop", function(self)
+	self:StopMovingOrSizing()
+	self._userMoved = true
+end)
+NS.ApplyFlatBackdrop(SkillCapPopup, { 0.04, 0.05, 0.08, 0.95 }, { 0.24, 0.30, 0.42, 0.95 })
+SkillCapPopup:Hide()
+if type(_G.UISpecialFrames) == "table" then
+	local foundCap = false
+	for i = 1, #_G.UISpecialFrames do
+		if _G.UISpecialFrames[i] == "AZS_MinUI_SkillCapPopup" then foundCap = true; break end
+	end
+	if not foundCap then _G.UISpecialFrames[#_G.UISpecialFrames + 1] = "AZS_MinUI_SkillCapPopup" end
+end
+
+SkillCapPopup.topLine = SkillCapPopup:CreateTexture(nil, "OVERLAY")
+SkillCapPopup.topLine:SetTexture(TEX_BLANK)
+SkillCapPopup.topLine:SetHeight(2)
+SkillCapPopup.topLine:SetPoint("TOPLEFT", SkillCapPopup, "TOPLEFT", 1, -1)
+SkillCapPopup.topLine:SetPoint("TOPRIGHT", SkillCapPopup, "TOPRIGHT", -1, -1)
+SkillCapPopup.topLine:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
+
+local capCloseBtn = CreateFrame("Button", nil, SkillCapPopup)
+capCloseBtn:SetSize(18, 18)
+capCloseBtn:SetPoint("TOPRIGHT", SkillCapPopup, "TOPRIGHT", -5, -5)
+capCloseBtn:RegisterForClicks("LeftButtonUp")
+capCloseBtn.txt = NS.CreateFontText(capCloseBtn, 0, "CENTER")
+capCloseBtn.txt:SetPoint("CENTER", 0, 0)
+capCloseBtn.txt:SetText("|cff8892a4x|r")
+capCloseBtn:SetScript("OnEnter", function(self) self.txt:SetText("|cffff6666x|r") end)
+capCloseBtn:SetScript("OnLeave", function(self) self.txt:SetText("|cff8892a4x|r") end)
+capCloseBtn:SetScript("OnClick", function()
+	NS.PlayUISound("igMainMenuOptionCheckBoxOff")
+	SkillCapPopup:Hide()
+end)
+
+local capIconFrame = CreateFrame("Frame", nil, SkillCapPopup)
+capIconFrame:SetSize(24, 24)
+capIconFrame:SetPoint("TOPLEFT", SkillCapPopup, "TOPLEFT", 10, -8)
+NS.ApplyFlatBackdrop(capIconFrame, { 0.03, 0.04, 0.06, 0.95 }, { 0.30, 0.36, 0.48, 0.95 })
+capIconFrame.tex = capIconFrame:CreateTexture(nil, "ARTWORK")
+capIconFrame.tex:SetPoint("TOPLEFT", capIconFrame, "TOPLEFT", 1, -1)
+capIconFrame.tex:SetPoint("BOTTOMRIGHT", capIconFrame, "BOTTOMRIGHT", -1, 1)
+capIconFrame.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+capIconFrame.border = NS.AttachAuraBorder(capIconFrame, 8, 3)
+
+SkillCapPopup.titleTxt = NS.CreateFontText(SkillCapPopup, 0, "LEFT")
+SkillCapPopup.titleTxt:SetPoint("TOPLEFT", capIconFrame, "TOPRIGHT", 7, 1)
+SkillCapPopup.titleTxt:SetPoint("RIGHT", capCloseBtn, "LEFT", -4, 0)
+NS.SetNoWrap(SkillCapPopup.titleTxt, 14)
+
+SkillCapPopup.subTxt = NS.CreateFontText(SkillCapPopup, -2, "LEFT")
+SkillCapPopup.subTxt:SetPoint("TOPLEFT", SkillCapPopup.titleTxt, "BOTTOMLEFT", 0, -1)
+SkillCapPopup.subTxt:SetPoint("RIGHT", capCloseBtn, "LEFT", -4, 0)
+
+SkillCapPopup.cdBox = CreateFrame("Frame", nil, SkillCapPopup)
+SkillCapPopup.cdBox:SetSize(CAP_INNER_W, 17)
+NS.ApplyFlatBackdrop(SkillCapPopup.cdBox, { 0.07, 0.10, 0.16, 0.92 }, { 0.22, 0.56, 0.78, 0.70 })
+SkillCapPopup.cdTxt = NS.CreateFontText(SkillCapPopup.cdBox, -2, "CENTER")
+SkillCapPopup.cdTxt:SetPoint("CENTER", SkillCapPopup.cdBox, "CENTER", 0, 0)
+
+local MAX_CAP_ROWS = 6
+local CapRows = {}
+for i = 1, MAX_CAP_ROWS do
+	local row = CreateFrame("Frame", nil, SkillCapPopup)
+	row:SetSize(CAP_INNER_W, 21)
+	row.leftTxt = NS.CreateFontText(row, -2, "LEFT")
+	row.leftTxt:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+	row.rightTxt = NS.CreateFontText(row, -2, "RIGHT")
+	row.rightTxt:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+	row.leftTxt:SetPoint("RIGHT", row.rightTxt, "LEFT", -4, 0)
+	row.bf, row.bar, row.bg = NS.CreateThinBar(row, 4, COLORS.accent)
+	row.bf:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 1)
+	row.bf:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+	row:Hide()
+	CapRows[i] = row
+end
+
+SkillCapPopup.footerTxt = NS.CreateFontText(SkillCapPopup, -2, "CENTER")
+SkillCapPopup.footerTxt:SetWidth(CAP_INNER_W)
+
+local CapEntries = {}
+for i = 1, MAX_CAP_ROWS do CapEntries[i] = {} end
+
+local function PushCapEntry(n, label, cur, cap, r, g, b)
+	if n >= MAX_CAP_ROWS or not cap or cap <= 0 then return n end
+	n = n + 1
+	local e = CapEntries[n]
+	e.label, e.cur, e.cap, e.r, e.g, e.b = label, cur, cap, r, g, b
+	return n
+end
+
+local function AnchorSkillCapPopupAboveSkills()
+	if SkillCapPopup._userMoved then return end
+	local anchorSlot = SkillSlots[3]
+	SkillCapPopup:ClearAllPoints()
+	if anchorSlot then
+		SkillCapPopup:SetPoint("BOTTOM", anchorSlot, "TOP", SQ_STEP * 0.5, 10)
+	else
+		SkillCapPopup:SetPoint("BOTTOM", ActionRow, "TOP", -(ORB_SIZE * 0.5 + ORB_GAP + (NUM_SKILLS * SQ_SIZE + (NUM_SKILLS - 1) * SQ_GAP) * 0.5), 4)
+	end
+end
+
+local inspectedSlotIdx = nil
+local function RefreshSkillCapPopup(ctx)
+	if not SkillCapPopup:IsShown() or not inspectedSlotIdx then return end
+	local slot = SkillSlots[inspectedSlotIdx]
+	if not slot or ((not slot._spellId or slot._spellId <= 0) and (not slot._spellKey or slot._spellKey == "")) then
+		SkillCapPopup:Hide()
+		return
+	end
+	local spellId, spellKey = slot._spellId, slot._spellKey
+	local rank = slot._spellRank or 1
+	local cdMax = slot._spellCdMax or 0
+	local icon = GetSpellIcon(spellId)
+	if capIconFrame._icon ~= icon then capIconFrame._icon = icon; capIconFrame.tex:SetTexture(icon) end
+	capIconFrame.border:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
+
+	local spellName = (type(_G.AZS_SpellName) == "function" and spellId and _G.AZS_SpellName(spellId))
+		or (spellId and GetSpellInfo(spellId))
+		or tostring(spellKey or "Skill")
+	local th = NS.ACTIVE_THEME
+	local titleHex = (th and th.hex and th.hex.title) or "|cffffea89"
+	SetText(SkillCapPopup.titleTxt, titleHex .. spellName .. "|r")
+
+	local dpsTag = ""
+	local meterLines = NS.GetMeterCached(ctx and ctx.tickId)
+	if type(meterLines) == "table" then
+		for i = 1, #meterLines do
+			local m = meterLines[i]
+			if m and ((spellId and tonumber(m.spell) == spellId) or (m.name and m.name == spellName)) then
+				local dmg = tonumber(m.dmg) or 0
+				if dmg > 0 then
+					dpsTag = fmt(" · |cff00ffcc%s/s|r", FormatNumber(m.dps))
+				end
+				break
+			end
+		end
+	end
+	SetText(SkillCapPopup.subTxt, fmt("|cff9aa6b8%s|r%s%s", fmt(L["Rank %d"], rank),
+		cdMax > 0 and fmt(" · |cff66ddff%.2fs|r", cdMax) or "", dpsTag))
+
+	local y = -37
+	local stats = (ctx and ctx.stats) or _G.AZS_STATS
+	local rs    = (ctx and ctx.runStats) or _G.AZS_RUNSTATS
+	local caps  = (ctx and ctx.caps) or (type(_G.AZS_GetStatCaps) == "function" and _G.AZS_GetStatCaps()) or _G.AZS_CAPS
+	local cdrPct, critPct, redPct, echoPct, capCdr, capCrit, capRed, capEcho = NS.GetCombatStats(stats, rs, caps)
+	if rs and tonumber(rs.cap) and tonumber(rs.cap) > 0 and (not caps or not tonumber(caps.red)) then
+		capRed = tonumber(rs.cap)
+	end
+
+	if cdMax > 0 then
+		SkillCapPopup.cdBox:ClearAllPoints()
+		SkillCapPopup.cdBox:SetPoint("TOPLEFT", SkillCapPopup, "TOPLEFT", 10, y)
+		local effCdr = min(cdrPct, capCdr)
+		if effCdr >= capCdr then
+			SetText(SkillCapPopup.cdTxt, fmt("|cff44ff88%s|r |cff9aa6b8(%.2fs)|r", L["CDR Cap Reached!"], cdMax))
+		else
+			local baseCd = cdMax / max(0.05, 1.0 - (effCdr / 100.0))
+			local capCd  = baseCd * (1.0 - (capCdr / 100.0))
+			SetText(SkillCapPopup.cdTxt, fmt("|cffccccccCD|r |cffffffff%.2fs|r → |cff66ddff%s (%d%%): %.2fs|r",
+				cdMax, L["At Cap"], capCdr, capCd))
+		end
+		SkillCapPopup.cdBox:Show()
+		y = y - 22
+	else
+		SkillCapPopup.cdBox:Hide()
+	end
+
+	local nCaps = 0
+	nCaps = PushCapEntry(nCaps, L["Cooldown (CDR)"], cdrPct,  capCdr,  0.22, 0.80, 1.00)
+	nCaps = PushCapEntry(nCaps, L["Echo (Double)"],  echoPct, capEcho, 0.72, 0.42, 1.00)
+	nCaps = PushCapEntry(nCaps, L["Crit Chance"],    critPct, capCrit, 1.00, 0.72, 0.20)
+	local dblPct = (rs and tonumber(rs.double)) or (stats and stats.double and floor(tonumber(stats.double) * 100 + 0.5)) or 0
+	local capDbl = (caps and tonumber(caps.double)) or 100
+	if dblPct > 0 or (caps and tonumber(caps.double)) then
+		nCaps = PushCapEntry(nCaps, L["Double Strike"], dblPct, capDbl, 1.00, 0.46, 0.36)
+	end
+	nCaps = PushCapEntry(nCaps, L["Damage Red."],    redPct,  capRed,  0.34, 0.68, 1.00)
+	local capHaste = caps and tonumber(caps.haste)
+	if capHaste and capHaste > 0 then
+		local hastePct = (rs and tonumber(rs.haste)) or (stats and stats.haste and floor(tonumber(stats.haste) * 100 + 0.5)) or 0
+		nCaps = PushCapEntry(nCaps, L["Haste (Buff CDR)"], hastePct, capHaste, 0.28, 0.96, 0.72)
+	end
+
+	for i = 1, MAX_CAP_ROWS do
+		local row = CapRows[i]
+		if i <= nCaps then
+			local e = CapEntries[i]
+			local rem = max(0, e.cap - e.cur)
+			local over = max(0, e.cur - e.cap)
+			local pct = min(100, (e.cur / max(1, e.cap)) * 100)
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", SkillCapPopup, "TOPLEFT", 10, y)
+			SetText(row.leftTxt, fmt("|cffe8eef6%s|r |cff8892a4%d/%d%%|r", e.label, e.cur, e.cap))
+			if rem <= 0 then
+				SetText(row.rightTxt, "|cff44ff88" .. L["CAP REACHED"] .. (over > 0 and fmt(" +%d%%", over) or "") .. "|r")
+				row.bar:SetStatusBarColor(0.22, 0.92, 0.52, 0.95)
+			else
+				SetText(row.rightTxt, "|cffffea89" .. fmt(L["%d%% to cap"], rem) .. "|r")
+				row.bar:SetStatusBarColor(e.r, e.g, e.b, 0.95)
+			end
+			row.bar:SetValue(pct)
+			row:Show()
+			y = y - 23
+		else
+			row:Hide()
+		end
+	end
+
+	y = y - 2
+	SkillCapPopup.footerTxt:ClearAllPoints()
+	SkillCapPopup.footerTxt:SetPoint("TOPLEFT", SkillCapPopup, "TOPLEFT", 10, y)
+	local dmgPct   = (stats and stats.dmg and floor((tonumber(stats.dmg) - 1) * 100 + 0.5)) or 0
+	local cmPct    = (stats and stats.cm and floor(tonumber(stats.cm) * 100 + 0.5)) or 150
+	local areaPct  = (stats and stats.area and floor((tonumber(stats.area) - 1) * 100 + 0.5)) or 0
+	local extraTgt = (stats and tonumber(stats.cnt)) or (rs and tonumber(rs.tgt)) or 0
+	SetText(SkillCapPopup.footerTxt, fmt("|cff8892a4DMG|r |cffffffff+%d%%|r · |cff8892a4Crit|r |cffffffff%d%%|r · |cff8892a4Area|r |cffffffff+%d%%|r · |cff8892a4+|r|cffffffff%d|r",
+		dmgPct, cmPct, areaPct, extraTgt))
+	y = y - 20
+
+	SkillCapPopup:SetHeight(max(120, -y))
+end
+
+local function OnSkillSlotClick(self)
+	if NS.KartState and self._slotIdx then
+		if type(_G.SendAddonMessage) == "function" then
+			pcall(_G.SendAddonMessage, "AZSCMD", "kartitem " .. self._slotIdx, "PARTY")
+		end
+		return
+	end
+	if (not self._spellId or self._spellId <= 0) and (not self._spellKey or self._spellKey == "") then return end
+	if SkillCapPopup:IsShown() and inspectedSlotIdx == self._slotIdx then
+		NS.PlayUISound("igMainMenuOptionCheckBoxOff")
+		SkillCapPopup:Hide()
+		return
+	end
+	NS.PlayUISound("igMainMenuOptionCheckBoxOn")
+	inspectedSlotIdx = self._slotIdx
+	AnchorSkillCapPopupAboveSkills()
+	SkillCapPopup:Show()
+	RefreshSkillCapPopup(nil)
+end
+
+local kartKeyOwner, kartKeysBound = nil, false
+local function SyncKartBindings(active)
+	if active == kartKeysBound then return end
+	if type(_G.InCombatLockdown) == "function" and _G.InCombatLockdown() then return end
+	if active then
+		if not kartKeyOwner then
+			kartKeyOwner = CreateFrame("Frame", "AZS_MinUI_KartKeyOwner")
+			kartKeyOwner._azsMinUI = true
+		end
+		if type(_G.SetOverrideBindingClick) == "function" then
+			for i = 1, NUM_SKILLS do
+				pcall(_G.SetOverrideBindingClick, kartKeyOwner, true, tostring(i), "AZS_MinUI_SkillSlot" .. i)
+			end
+			kartKeysBound = true
+		end
+	else
+		if kartKeyOwner and type(_G.ClearOverrideBindings) == "function" then
+			pcall(_G.ClearOverrideBindings, kartKeyOwner)
+		end
+		kartKeysBound = false
+	end
+end
+
 for i = 1, NUM_SKILLS do
-	local slot = CreateSquareSlot(ActionRow, true)
+	local slot = CreateSquareSlot(ActionRow, true, "AZS_MinUI_SkillSlot" .. i)
+	slot._slotIdx = i
+	slot:RegisterForClicks("LeftButtonUp")
 	local offsetFromOrb = ORB_SIZE * 0.5 + ORB_GAP + (NUM_SKILLS - i) * SQ_STEP + SQ_SIZE * 0.5
 	slot:SetPoint("CENTER", ActionRow, "CENTER", -offsetFromOrb, 0)
 	slot:SetScript("OnEnter", ShowSpellTooltip)
 	slot:SetScript("OnLeave", HideTooltip)
+	slot:SetScript("OnClick", OnSkillSlotClick)
 	SkillSlots[i] = slot
 end
 
@@ -1010,24 +1293,34 @@ local function UpdatePassiveCircles(ctx)
 		PassiveOrbs[i]._entry = nil
 		if PassiveOrbs[i]:IsShown() then PassiveOrbs[i]:Hide() end
 	end
+	if n > 0 then
+		local pRows = (n <= PASSIVE_PER_ROW) and 1 or 2
+		PassiveRow:SetHeight(PASSIVE_SIZE + (pRows - 1) * PASSIVE_STEP)
+		PassiveRow:Show()
+	else
+		PassiveRow:Hide()
+	end
+	return n
 end
 
 local function UpdateMiniParty(ctx)
 	local nParty = GetNumPartyMembers() or 0
 	if nParty == 0 and not ctx.isEditing then
 		if PartyStrip:IsShown() then PartyStrip:Hide() end
-		return
+		return 0
 	end
 	PartyStrip:Show()
 	local pulse = 0.55 + 0.45 * sin(ctx.now * 6.0)
 	if nParty == 0 and ctx.isEditing then
-		LayoutPartyCards(#PREVIEW_ALLIES)
+		local pCount = #PREVIEW_ALLIES
+		PartyStrip:SetHeight(pCount <= 2 and P_BAR_H or (P_BAR_H * 2 + P_GAP_Y))
+		LayoutPartyCards(pCount)
 		for i = 1, MAX_PARTY do
 			local p = PREVIEW_ALLIES[i]
 			if p then RenderMiniPartyCard(PartyCards[i], nil, p.name, p.class, p.hp, p.hpm, true, false, nil, pulse)
 			else PartyCards[i]:Hide() end
 		end
-		return
+		return pCount
 	end
 
 	Wipe(DownedByName)
@@ -1055,16 +1348,40 @@ local function UpdateMiniParty(ctx)
 			RenderMiniPartyCard(PartyCards[shown], unit, name, cls, UnitHealth(unit) or 0, max(1, UnitHealthMax(unit) or 1), connected, dead, revPct, pulse)
 		end
 	end
+	if shown > 0 then
+		PartyStrip:SetHeight(shown <= 2 and P_BAR_H or (P_BAR_H * 2 + P_GAP_Y))
+	end
 	LayoutPartyCards(shown)
 	for i = shown + 1, MAX_PARTY do
 		PartyCards[i]._unit = nil
 		PartyCards[i].unit = nil
 		if PartyCards[i]:IsShown() then PartyCards[i]:Hide() end
 	end
+	return shown
+end
+
+local lastXPTop = -1
+local function FitPlayerHUDSize(hasProc, partyCount, passiveCount)
+	local auto = NS.IsAutoSizeEnabled and NS.IsAutoSizeEnabled()
+	local partyRows = (partyCount <= 0) and 0 or ((partyCount <= 2) and 1 or 2)
+	local topPad = auto and ((partyRows == 0) and 8 or ((partyRows == 1) and (4 + P_BAR_H + 10) or (4 + P_BAR_H * 2 + P_GAP_Y + 10))) or 50
+	if lastXPTop ~= topPad then
+		lastXPTop = topPad
+		XPBar:ClearAllPoints()
+		XPBar:SetPoint("TOP", PlayerHUD, "TOP", 0, -topPad)
+	end
+	if not auto then
+		PartyStrip:SetHeight(P_BAR_H * 2 + P_GAP_Y)
+	end
+	local spacing = (NS.DB and NS.DB.xpBarSpacing) or 12
+	local passiveRows = (passiveCount <= 0) and 0 or ((passiveCount <= PASSIVE_PER_ROW) and 1 or 2)
+	local passiveH = (passiveRows == 0) and 0 or (10 + PASSIVE_SIZE + (passiveRows - 1) * PASSIVE_STEP)
+	local totalH = topPad + 11 + 10 + HP_BAR_H + (hasProc and 20 or 0) + spacing + ORB_SIZE + passiveH + 8
+	if NS.SetBoxAutoSize then NS.SetBoxAutoSize("PlayerHUD", ACTION_W + 16, totalH) end
 end
 
 local Mod = { frame = PlayerHUD }
-function Mod.ResetCache() lastProcVisible, lastHasShield, lastPipMax, lastPartyLayout, lastClassToken, lastPassiveCount, lastStoredReady, lastImmune = nil, nil, -1, -1, nil, -1, false, false end
+function Mod.ResetCache() lastProcVisible, lastHasShield, lastPipMax, lastPartyLayout, lastClassToken, lastPassiveCount, lastStoredReady, lastImmune, lastXPTop = nil, nil, -1, -1, nil, -1, false, false, -1 end
 
 function Mod.ApplyTheme()
 	HPBar:SetStatusBarColor(COLORS.health[1], COLORS.health[2], COLORS.health[3], 1)
@@ -1077,10 +1394,15 @@ function Mod.ApplyTheme()
 	for i = 1, MAX_PARTY do
 		PartyCards[i].case:SetVertexColor(COLORS.ui[1], COLORS.ui[2], COLORS.ui[3], 1)
 	end
+	if SkillCapPopup.topLine then
+		SkillCapPopup.topLine:SetVertexColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
+	end
+	if SkillCapPopup:IsShown() then RefreshSkillCapPopup(nil) end
 	Mod.ResetCache()
 end
 
 function Mod.Update(ctx)
+	if kartKeysBound and not NS.KartState then SyncKartBindings(false) end
 	local run, stats = ctx.run, ctx.stats
 	local hp  = (run and tonumber(run.hp)) or UnitHealth("player") or 100
 	local hpm = max(1, (run and tonumber(run.hpm)) or UnitHealthMax("player") or 100)
@@ -1210,8 +1532,10 @@ function Mod.Update(ctx)
 
 	UpdateClassOrb(lvl)
 
+	local isKart = (NS.KartState ~= nil)
+	SyncKartBindings(isKart)
 	local spells = _G.AZS_SPELLS
-	local hasSpells = (type(spells) == "table")
+	local hasSpells = (not isKart) and (type(spells) == "table")
 	local isPaused = run and (run.ph == "paused" or run.ph == "choosing")
 	local spDt = GetSpellsElapsed(ctx)
 	local hudCfg = (NS.DB and NS.DB.hud) or NS.DEFAULTS.hud
@@ -1219,7 +1543,24 @@ function Mod.Update(ctx)
 	for i = 1, NUM_SKILLS do
 		local slot = SkillSlots[i]
 		local sp = hasSpells and spells[i] or nil
-		if sp then
+		if isKart and type(_G.GetActionTexture) == "function" then
+			local kTex = _G.GetActionTexture(i)
+			slot._spellKey, slot._spellId = nil, nil
+			if kTex then
+				if slot._icon ~= kTex then slot._icon = kTex; slot.icon:SetTexture(kTex) end
+				slot.icon:Show()
+				ClearSlotCooldownVisual(slot)
+				slot.auraBorder:SetBackdropBorderColor(COLORS.accent[1], COLORS.accent[2], COLORS.accent[3], 0.95)
+				slot:SetAlpha(1.0)
+				SetText(slot.rankText, "|cff00ffcc" .. tostring(i) .. "|r")
+			else
+				slot.icon:Hide()
+				ClearSlotCooldownVisual(slot)
+				slot.auraBorder:SetBackdropBorderColor(COLORS.verydarkgray[1], COLORS.verydarkgray[2], COLORS.verydarkgray[3], 0.65)
+				slot:SetAlpha(0.42)
+				SetText(slot.rankText, "")
+			end
+		elseif sp then
 			local icon = GetSpellIcon(sp.spell)
 			if slot._icon ~= icon then slot._icon = icon; slot.icon:SetTexture(icon) end
 			slot.icon:Show()
@@ -1251,10 +1592,13 @@ function Mod.Update(ctx)
 		end
 	end
 
+	if SkillCapPopup:IsShown() then RefreshSkillCapPopup(ctx) end
+
 	UpdateItemSlots(ctx)
 	UpdateMountSlot(ctx)
-	UpdatePassiveCircles(ctx)
-	UpdateMiniParty(ctx)
+	local passiveCount = UpdatePassiveCircles(ctx) or 0
+	local partyCount = UpdateMiniParty(ctx) or 0
+	FitPlayerHUDSize(hasProc, partyCount, passiveCount)
 end
 
 NS.Modules.PlayerHUD = Mod

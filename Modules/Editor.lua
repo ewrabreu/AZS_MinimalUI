@@ -654,7 +654,7 @@ EnsureEditorBuilt = function()
 	end
 
 	do
-		local wrap, P = CreateScrollablePage(488)
+		local wrap, P = CreateScrollablePage(524)
 		AddActionBtn(P, 0, 0, 498, 32,
 			function()
 				return NS.DB.locked
@@ -668,13 +668,16 @@ EnsureEditorBuilt = function()
 			end)
 		AddDBToggle(P, 0, -38, 245, "Alignment Grid", nil, "showGrid", false, UpdateAlignGridVisibility)
 		AddDBToggle(P, 253, -38, 245, "Snap to Grid (8px)", nil, "snapToGrid", false)
-		AddSectionLabel(P, 2, -78, "Select Box to Edit")
+		AddDBToggle(P, 0, -74, 498, "Auto-Fit Panel Sizes (Grow with content)", nil, "autoSize", true, function()
+			NS.RefreshAllLayouts(); UpdateHUD()
+		end)
+		AddSectionLabel(P, 2, -114, "Select Box to Edit")
 
 		local chipButtons = {}
 		for c = 0, #BOX_ORDER do
 			local col, row = c % 5, floor(c / 5)
 			local cb = CreateFrame("Button", nil, P)
-			cb:SetSize(95, 24); cb:SetPoint("TOPLEFT", P, "TOPLEFT", col * 100, -96 - row * 28)
+			cb:SetSize(95, 24); cb:SetPoint("TOPLEFT", P, "TOPLEFT", col * 100, -132 - row * 28)
 			ApplyCardPanel(cb); AttachHoverTint(cb)
 			cb.txt = NS.CreateFontText(cb, -2, "CENTER"); cb.txt:SetPoint("CENTER", 0, 0)
 			cb.txt:SetText(c == 0 and "All" or BOX_ORDER[c].short)
@@ -696,7 +699,7 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddSliderRow(P, 0, -216, 498,
+		AddSliderRow(P, 0, -252, 498,
 			function() return EditorUI.selectedBoxIdx == 0 and "|cffe2e8f0Global Scale (All Boxes)|r" or ("|cff00ffccScale:|r " .. BOX_ORDER[EditorUI.selectedBoxIdx].label) end,
 			0.55, 1.80, 0.05,
 			function()
@@ -710,7 +713,7 @@ EnsureEditorBuilt = function()
 			end,
 			function(v) return fmt("%.0f%%", v * 100) end)
 
-		AddSliderRow(P, 0, -272, 498,
+		AddSliderRow(P, 0, -308, 498,
 			function()
 				if EditorUI.selectedBoxIdx == 0 then return "|cffe2e8f0Background & Border Opacity (Global)|r" end
 				local info = BOX_ORDER[EditorUI.selectedBoxIdx]
@@ -740,7 +743,7 @@ EnsureEditorBuilt = function()
 			function(v) return fmt("%.0f%%", v * 100) end)
 
 		local fineCard = CreateFrame("Frame", nil, P)
-		fineCard:SetSize(498, 84); fineCard:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -328); ApplyCardPanel(fineCard)
+		fineCard:SetSize(498, 84); fineCard:SetPoint("TOPLEFT", P, "TOPLEFT", 0, -364); ApplyCardPanel(fineCard)
 		local fineTitle = NS.CreateFontText(fineCard, -1, "LEFT"); fineTitle:SetPoint("TOPLEFT", fineCard, "TOPLEFT", 11, -8)
 		local coordTxt  = NS.CreateFontText(fineCard, -2, "LEFT"); coordTxt:SetPoint("TOPLEFT", fineCard, "TOPLEFT", 11, -27)
 		local hintShift = NS.CreateFontText(fineCard, -3, "LEFT"); hintShift:SetPoint("BOTTOMLEFT", fineCard, "BOTTOMLEFT", 11, 8)
@@ -825,9 +828,9 @@ EnsureEditorBuilt = function()
 			end
 		end
 
-		AddActionBtn(P, 0, -420, 245, 28, function() return "|cffffcc55" .. L["Reset All Positions"] .. "|r" end, function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
-		AddActionBtn(P, 253, -420, 245, 28, function() return "|cffff6b6b" .. L["Reset Entire UI (Default)"] .. "|r" end, ResetEntireUI, "red")
-		local tip = NS.CreateFontText(P, -3, "CENTER"); tip:SetPoint("TOP", P, "TOP", 0, -456)
+		AddActionBtn(P, 0, -456, 245, 28, function() return "|cffffcc55" .. L["Reset All Positions"] .. "|r" end, function() NS.DB.boxes = NS.DeepCopy(NS.DEFAULTS.boxes); NS.RefreshAllLayouts() end, "gold")
+		AddActionBtn(P, 253, -456, 245, 28, function() return "|cffff6b6b" .. L["Reset Entire UI (Default)"] .. "|r" end, ResetEntireUI, "red")
+		local tip = NS.CreateFontText(P, -3, "CENTER"); tip:SetPoint("TOP", P, "TOP", 0, -492)
 		tip:SetText("|cff8492a6Tip: While unlocked, pull the |cffffea89↘|r corner or |cffffea89Scroll|r over any box to resize!|r")
 		EditorUI.pageWrappers[2] = wrap
 	end

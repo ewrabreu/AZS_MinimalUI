@@ -318,17 +318,26 @@ function NS.CreateResetButton(parent, tooltipText, onClick)
 	local btn = CreateFrame("Button", nil, parent)
 	btn:SetSize(18, 16)
 	btn:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -10, -10)
+	btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	btn.txt = NS.CreateFontText(btn, -2, "CENTER")
 	btn.txt:SetPoint("CENTER", 0, 0)
 	btn.txt:SetText("|cff8892a4R|r")
-	btn:SetScript("OnClick", function() NS.PlayUISound("UChatScrollButton"); onClick() end)
+	btn:SetScript("OnClick", function(_, button) NS.PlayUISound("UChatScrollButton"); onClick(button) end)
 	btn:SetScript("OnEnter", function(self)
 		local th = NS.GetTheme and NS.GetTheme()
 		self.txt:SetText(((th and th.hex and th.hex.accent) or "|cff00ffcc") .. "R|r")
-		if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(tooltipText, 1, 0.92, 0.55); GameTooltip:Show() end
+		if GameTooltip then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			if type(tooltipText) == "function" then
+				tooltipText(GameTooltip)
+			else
+				GameTooltip:SetText(tooltipText, 1, 0.92, 0.55)
+			end
+			GameTooltip:Show()
+		end
 	end)
 	btn:SetScript("OnLeave", function(self)
-		self.txt:SetText("|cff8892a4R|r")
+		self.txt:SetText(self._idleLabel or "|cff8892a4R|r")
 		if GameTooltip then GameTooltip:Hide() end
 	end)
 	return btn

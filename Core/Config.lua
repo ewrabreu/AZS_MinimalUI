@@ -1,7 +1,7 @@
 local ADDON_NAME, NS = ...
 if type(NS) ~= "table" then _G.AZS_MinimalUI_NS = _G.AZS_MinimalUI_NS or {}; NS = _G.AZS_MinimalUI_NS end
 NS.ADDON_NAME     = ADDON_NAME or "AZS_MinimalUI"
-NS.VERSION        = "3.8.0"
+NS.VERSION        = "4.0.0"
 NS.LAYOUT_VERSION = 53
 NS.AZS_MEDIA      = "Interface\\AddOns\\AzerothSurvivorsUI\\Assets\\"
 NS.OWN_MEDIA      = "Interface\\AddOns\\AZS_MinimalUI\\Assets\\"
@@ -231,7 +231,7 @@ end
 
 NS.DEFAULTS = {
 	layoutVersion = NS.LAYOUT_VERSION,
-	locked = true, showGrid = true, snapToGrid = true,
+	locked = true, showGrid = true, snapToGrid = true, autoSize = true,
 	theme = "classic",
 	language = "auto",
 	fontIndex = 1, fontSize = 11, bgAlpha = 0.00, borderAlpha = 0.00,

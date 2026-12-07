@@ -24,8 +24,53 @@ local BIG_BAR_W,   BIG_BAR_H,   BIG_CASE_W,   BIG_CASE_H,   BIG_STEP   = 304, 24
 local TEX_BAR_NORM   = NS.Media("hp_boss_bar")
 local TEX_BAR_OBJ    = NS.OwnMedia("hp_sym_bar_obj")
 local TEX_BAR_HL     = NS.OwnMedia("hp_sym_bar_highlight")
+local TEX_BAR_GRAD   = NS.OwnMedia("bar_minimal")
 local TEX_BADGE_BOSS = NS.Media("icon_badges_boss")
 local TEX_BADGE_RARE = NS.Media("icon_classification_rare")
+
+-- Phase Boss 3-stop gradient: Slate Gray -> Dark Navy -> Muted Dusk Purple
+local PHASE_C0 = { 0.24, 0.28, 0.35 }
+local PHASE_C1 = { 0.08, 0.14, 0.28 }
+local PHASE_C2 = { 0.24, 0.16, 0.38 }
+
+local function Lerp(a, b, t) return a + (b - a) * t end
+
+local function UpdatePhaseGradient(row, pct)
+	local f = Clamp((pct or 0) / 100, 0, 1)
+	local totalW = row._isBig and BIG_BAR_W or SMALL_BAR_W
+	if f <= 0.002 then
+		row.gradL:Hide()
+		row.gradR:Hide()
+		return
+	end
+	if f <= 0.5 then
+		local t = f / 0.5
+		local mr = Lerp(PHASE_C0[1], PHASE_C1[1], t)
+		local mg = Lerp(PHASE_C0[2], PHASE_C1[2], t)
+		local mb = Lerp(PHASE_C0[3], PHASE_C1[3], t)
+		row.gradL:SetWidth(max(1, totalW * f))
+		row.gradL:SetGradientAlpha("HORIZONTAL", PHASE_C0[1], PHASE_C0[2], PHASE_C0[3], 1, mr, mg, mb, 1)
+		row.gradL:Show()
+		row.gradR:Hide()
+	else
+		local t = (f - 0.5) / 0.5
+		local rr = Lerp(PHASE_C1[1], PHASE_C2[1], t)
+		local rg = Lerp(PHASE_C1[2], PHASE_C2[2], t)
+		local rb = Lerp(PHASE_C1[3], PHASE_C2[3], t)
+		row.gradL:SetWidth(totalW * 0.5)
+		row.gradL:SetGradientAlpha("HORIZONTAL", PHASE_C0[1], PHASE_C0[2], PHASE_C0[3], 1, PHASE_C1[1], PHASE_C1[2], PHASE_C1[3], 1)
+		row.gradL:Show()
+		row.gradR:SetWidth(max(1, totalW * (f - 0.5)))
+		row.gradR:SetGradientAlpha("HORIZONTAL", PHASE_C1[1], PHASE_C1[2], PHASE_C1[3], 1, rr, rg, rb, 1)
+		row.gradR:Show()
+	end
+end
+
+local function HidePhaseGradient(row)
+	if row.gradBg then row.gradBg:Hide() end
+	if row.gradL then row.gradL:Hide() end
+	if row.gradR then row.gradR:Hide() end
+end
 
 local BossRows = {}
 
@@ -43,10 +88,27 @@ for i = 1, 3 do
 	bar:SetStatusBarColor(COLORS.bossOrange[1], COLORS.bossOrange[2], COLORS.bossOrange[3], 1)
 	bar:SetMinMaxValues(0, 100)
 	bar:SetValue(100)
+	local gradBg = bar:CreateTexture(nil, "BACKGROUND")
+	gradBg:SetAllPoints(bar)
+	gradBg:SetTexture(TEX_BAR_GRAD)
+	gradBg:SetVertexColor(0.04, 0.05, 0.10, 0.90)
+	gradBg:Hide()
+	local gradL = bar:CreateTexture(nil, "ARTWORK")
+	gradL:SetTexture(TEX_BAR_GRAD)
+	gradL:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+	gradL:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+	gradL:SetWidth(1)
+	gradL:Hide()
+	local gradR = bar:CreateTexture(nil, "ARTWORK")
+	gradR:SetTexture(TEX_BAR_GRAD)
+	gradR:SetPoint("TOPLEFT", gradL, "TOPRIGHT", 0, 0)
+	gradR:SetPoint("BOTTOMLEFT", gradL, "BOTTOMRIGHT", 0, 0)
+	gradR:SetWidth(1)
+	gradR:Hide()
 	local hl = bar:CreateTexture(nil, "OVERLAY")
 	hl:SetAllPoints(bar)
 	hl:SetTexture(TEX_BAR_HL)
-	hl:SetVertexColor(1, 1, 1, 0.20)
+	hl:SetVertexColor(1, 1, 1, 0.16)
 	local case = caseFrame:CreateTexture(nil, "ARTWORK")
 	case:SetSize(SMALL_CASE_W, SMALL_CASE_H)
 	case:SetPoint("CENTER", bar, "CENTER", 0, 0)
@@ -85,6 +147,7 @@ for i = 1, 3 do
 		debuffs[d] = df
 	end
 	holder.bar, holder.case, holder.glow, holder.badge = bar, case, glow, badge
+	holder.gradBg, holder.gradL, holder.gradR = gradBg, gradL, gradR
 	holder.nameText, holder.hpText, holder.debuffs = nameText, hpText, debuffs
 	holder._isBig = false
 	holder._barTex = TEX_BAR_NORM
@@ -110,7 +173,7 @@ local function ApplyRowSize(row, idx, isBig)
 end
 
 local FinalList, PhaseList, GuardList = {}, {}, {}
-local BossData, BossIsGuard, BossIsBig = {}, {}, {}
+local BossData, BossIsGuard, BossIsBig, BossIsFinal = {}, {}, {}, {}
 local Mod = { frame = BossContainer }
 
 function Mod.Update(ctx)
@@ -168,20 +231,20 @@ function Mod.Update(ctx)
 		for i = 1, nFinal do
 			if count >= 3 then break end
 			count = count + 1
-			BossData[count], BossIsGuard[count], BossIsBig[count] = FinalList[i], false, true
+			BossData[count], BossIsGuard[count], BossIsBig[count], BossIsFinal[count] = FinalList[i], false, true, true
 		end
 	elseif nPhase > 0 then
 		useBig = true
 		for i = 1, nPhase do
 			if count >= 3 then break end
 			count = count + 1
-			BossData[count], BossIsGuard[count], BossIsBig[count] = PhaseList[i], false, true
+			BossData[count], BossIsGuard[count], BossIsBig[count], BossIsFinal[count] = PhaseList[i], false, true, false
 		end
 	elseif nGuard > 0 then
 		for i = 1, nGuard do
 			if count >= 3 then break end
 			count = count + 1
-			BossData[count], BossIsGuard[count], BossIsBig[count] = GuardList[i], true, false
+			BossData[count], BossIsGuard[count], BossIsBig[count], BossIsFinal[count] = GuardList[i], true, false, false
 		end
 	end
 
@@ -196,6 +259,7 @@ function Mod.Update(ctx)
 	else
 		NS.BossBarActiveHeight = BIG_STEP
 	end
+	if NS.SetBoxAutoSize then NS.SetBoxAutoSize("BossBar", nil, NS.BossBarActiveHeight + 4) end
 
 	for i = 1, 3 do
 		local row = BossRows[i]
@@ -203,6 +267,7 @@ function Mod.Update(ctx)
 		if b then
 			local isGuard = BossIsGuard[i]
 			local isBig = BossIsBig[i]
+			local isFinal = BossIsFinal[i]
 			ApplyRowSize(row, i, isBig)
 
 			local hp = tonumber(b.rawHp) or tonumber(b.hp) or 0
@@ -212,8 +277,8 @@ function Mod.Update(ctx)
 			row.bar:SetValue(pct)
 
 			local enraged = (b.enraged == true) or (tonumber(b.state) == 1)
-			local state = enraged and 4 or (isBig and 3 or (isGuard and 2 or 1))
-			local wantTex = (isBig and not enraged) and TEX_BAR_OBJ or TEX_BAR_NORM
+			local state = enraged and 4 or (isFinal and 5 or (isBig and 3 or (isGuard and 2 or 1)))
+			local wantTex = (state == 5) and TEX_BAR_OBJ or TEX_BAR_NORM
 			if row._barTex ~= wantTex then
 				row._barTex = wantTex
 				row.bar:SetStatusBarTexture(wantTex)
@@ -222,20 +287,32 @@ function Mod.Update(ctx)
 			if row._state ~= state then
 				row._state = state
 				if state == 4 then
+					HidePhaseGradient(row)
 					row.bar:SetStatusBarColor(0.95, 0.12, 0.18, 1)
 					row.glow:SetVertexColor(1.0, 0.16, 0.16, 0.92)
 					row.glow:Show()
-				elseif state == 3 then
+				elseif state == 5 then
+					HidePhaseGradient(row)
 					row.bar:SetStatusBarColor(1, 1, 1, 1)
 					row.glow:SetVertexColor(1.0, 0.36, 0.56, 0.58)
 					row.glow:Show()
+				elseif state == 3 then
+					row.bar:SetStatusBarColor(0, 0, 0, 0)
+					row.gradBg:Show()
+					row.glow:SetVertexColor(0.20, 0.25, 0.42, 0.48)
+					row.glow:Show()
 				elseif state == 2 then
+					HidePhaseGradient(row)
 					row.bar:SetStatusBarColor(1.00, 0.50, 0.10, 1)
 					row.glow:Hide()
 				else
+					HidePhaseGradient(row)
 					row.bar:SetStatusBarColor(COLORS.bossOrange[1], COLORS.bossOrange[2], COLORS.bossOrange[3], 1)
 					row.glow:Hide()
 				end
+			end
+			if state == 3 then
+				UpdatePhaseGradient(row, pct)
 			end
 
 			local badgeTex = isGuard and TEX_BADGE_RARE or TEX_BADGE_BOSS
@@ -271,17 +348,19 @@ function Mod.Update(ctx)
 			ApplyRowSize(row, 1, true)
 			row.bar:SetMinMaxValues(0, 100)
 			row.bar:SetValue(72)
-			if row._barTex ~= TEX_BAR_OBJ then
-				row._barTex = TEX_BAR_OBJ
-				row.bar:SetStatusBarTexture(TEX_BAR_OBJ)
+			if row._barTex ~= TEX_BAR_NORM then
+				row._barTex = TEX_BAR_NORM
+				row.bar:SetStatusBarTexture(TEX_BAR_NORM)
 				row._state = nil
 			end
 			if row._state ~= 3 then
 				row._state = 3
-				row.bar:SetStatusBarColor(1, 1, 1, 1)
-				row.glow:SetVertexColor(1.0, 0.36, 0.56, 0.58)
+				row.bar:SetStatusBarColor(0, 0, 0, 0)
+				row.gradBg:Show()
+				row.glow:SetVertexColor(0.20, 0.25, 0.42, 0.48)
 				row.glow:Show()
 			end
+			UpdatePhaseGradient(row, 72)
 			SetText(row.nameText, "|cffffdc70" .. L["Phase Boss (Edit Mode)"] .. "|r")
 			SetText(row.hpText, "720K (72%)")
 			for d = 1, 5 do row.debuffs[d]:Hide() end

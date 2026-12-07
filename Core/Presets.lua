@@ -11,7 +11,7 @@ local SCHEMA_VER = 1
 
 local PRESET_SCALARS = {
 	"theme", "language", "fontIndex", "fontSize", "bgAlpha", "borderAlpha",
-	"xpBarSpacing", "meterTab", "objectivesTab", "showGrid", "snapToGrid",
+	"xpBarSpacing", "meterTab", "objectivesTab", "showGrid", "snapToGrid", "autoSize",
 }
 local PRESET_TABLES = {
 	"moduleModes", "hiddenBoxes", "banner", "hud",
@@ -272,6 +272,7 @@ local function SanitizePresetData(raw)
 	if type(raw.objectivesTab) == "number" then clean.objectivesTab = floor(NS.Clamp(raw.objectivesTab, 1, 2)) end
 	if type(raw.showGrid) == "boolean" then clean.showGrid = raw.showGrid end
 	if type(raw.snapToGrid) == "boolean" then clean.snapToGrid = raw.snapToGrid end
+	if type(raw.autoSize) == "boolean" then clean.autoSize = raw.autoSize end
 
 	-- Module modes (only known modules & allowed modes)
 	if type(raw.moduleModes) == "table" then

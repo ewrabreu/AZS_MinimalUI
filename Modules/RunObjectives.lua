@@ -333,6 +333,10 @@ local function UpdateEliteTab(ctx, alive, slain)
 	for i = shown + 1, MAX_LAIR_ROWS do
 		if LairRows[i]:IsShown() then LairRows[i]:Hide() end
 	end
+	if NS.SetBoxAutoSize then
+		local fitH = (shown > 0) and (48 + 31 + (shown - 1) * 27 + 25 + 10) or (48 + 4 + 25 + 10)
+		NS.SetBoxAutoSize("RunObjectives", nil, fitH)
+	end
 end
 
 local function UpdateObjectivesTab(ctx)
@@ -420,6 +424,7 @@ local function UpdateObjectivesTab(ctx)
 					r:Hide()
 				end
 			end
+			if NS.SetBoxAutoSize then NS.SetBoxAutoSize("RunObjectives", nil, 48 + 34 + (#sample - 1) * 17 + 16 + 10) end
 			return
 		end
 		for i = 1, MAX_BADGES do if Badges[i]:IsShown() then Badges[i]:Hide() end end
@@ -427,6 +432,7 @@ local function UpdateObjectivesTab(ctx)
 		SetText(Panel.sub, "")
 		SetText(ObjEmpty, "|cff6e7c91" .. L["Waiting for run..."] .. "|r")
 		ObjEmpty:Show()
+		if NS.SetBoxAutoSize then NS.SetBoxAutoSize("RunObjectives", nil, 86) end
 		return
 	end
 
@@ -465,6 +471,11 @@ local function UpdateObjectivesTab(ctx)
 			r:Hide()
 		end
 	end
+	if NS.SetBoxAutoSize then
+		local topOff = badgeCount > 0 and 34 or 4
+		local fitH = (bossCount > 0) and (48 + topOff + (bossCount - 1) * 17 + 16 + 10) or (48 + 4 + 24 + 10)
+		NS.SetBoxAutoSize("RunObjectives", nil, fitH)
+	end
 end
 
 local Mod = { frame = Panel }
@@ -485,7 +496,7 @@ function Mod.Update(ctx)
 		PaintTabs()
 	end
 
-	if ctx.inHub and not ctx.isEditing then
+	if (ctx.inHub or NS.KartState) and not ctx.isEditing then
 		if Panel:IsShown() then Panel:Hide() end
 		return
 	end

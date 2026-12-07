@@ -396,7 +396,7 @@ local GroundPill = MakeStatPill(90, -88,  NS.COLORS.rarePurple)
 local GoldPill   = MakeStatPill(164, -12, NS.COLORS.title)
 
 local EmptyHint = NS.CreateFontText(LootPanel, -2, "CENTER")
-EmptyHint:SetPoint("CENTER", LootPanel, "CENTER", 0, -24)
+EmptyHint:SetPoint("TOP", LootPanel, "TOP", 0, -64)
 EmptyHint:SetText("|cff6e7c91" .. L["Waiting for 0.8.10 drops..."] .. "|r")
 
 local DropRows = {}
@@ -597,6 +597,10 @@ function Mod.Update(ctx)
 		if not ctx.isEditing and LootPanel:IsShown() then LootPanel:Hide() end
 		if NS.GetModuleMode("LootPanel") ~= "minimal" or not ctx.isEditing then return end
 	end
+	if NS.KartState and not ctx.isEditing then
+		if LootPanel:IsShown() then LootPanel:Hide() end
+		return
+	end
 	local run, inHub, runClock, now = ctx.run, ctx.inHub, ctx.runClock or 0, ctx.now
 	if wasInHub == true and not inHub then ResetLootHistory(2.0) end
 	wasInHub = inHub
@@ -633,9 +637,14 @@ function Mod.Update(ctx)
 		SetText(GroundPill.txt, "|cffb0bccdBag:|r |cffc499ff2|r")
 		SetText(GoldPill.txt, "|cffb0bccdG:|r |cffffd7001.2K|r")
 		SetText(LootPanel.countTxt, "|cff94a3b84 drops|r")
+		local previewShown = 0
 		for i = 1, MAX_DROP_ROWS do
 			local p = PREVIEW_DROPS[i]
-			if p then RenderDropRow(DropRows[i], p, false, now) else DropRows[i]:Hide() end
+			if p then previewShown = previewShown + 1; RenderDropRow(DropRows[i], p, false, now) else DropRows[i]:Hide() end
+		end
+		if NS.SetBoxAutoSize then
+			local fitH = (previewShown > 0) and (55 + (previewShown - 1) * 29 + 28 + 10) or 88
+			NS.SetBoxAutoSize("LootPanel", nil, fitH)
 		end
 		return
 	end
@@ -664,10 +673,15 @@ function Mod.Update(ctx)
 	else
 		EmptyHint:Hide()
 	end
+	local shownDrops = 0
 	for i = 1, MAX_DROP_ROWS do
 		local row, item = DropRows[i], Filtered[i]
-		if item then RenderDropRow(row, item, true, now)
+		if item then shownDrops = shownDrops + 1; RenderDropRow(row, item, true, now)
 		else row._entry = nil; if row:IsShown() then row:Hide() end end
+	end
+	if NS.SetBoxAutoSize then
+		local fitH = (shownDrops > 0) and (55 + (shownDrops - 1) * 29 + 28 + 10) or 88
+		NS.SetBoxAutoSize("LootPanel", nil, fitH)
 	end
 end
 
